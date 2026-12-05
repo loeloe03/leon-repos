@@ -17,6 +17,18 @@ Je hebt alleen [Python 3](https://www.python.org/downloads/) nodig; de server ge
 > Je kunt `index.html` ook direct openen (dubbelklikken). De voorraad wordt dan in de browser bewaard,
 > en video's openen in een nieuw tabblad op YouTube. YouTube laat video's niet afspelen in een pagina die als los bestand is geopend.
 
+### In Claude (ook op je telefoon)
+
+Dezelfde app draait ook als privépagina in Claude: **https://claude.ai/artifact/1c2dDJZjkgvePwR3MCzk75**
+
+- De voorraad staat dan online in je Claude-account: op je telefoon en computer zie je dezelfde voorraad.
+  Wijzigingen van een ander apparaat komen er vanzelf bij. Verkopen die je deed terwijl de verbinding even weg was,
+  worden samengevoegd zodra de pagina weer verbinding heeft.
+- Video's openen op YouTube zelf (Claude laat geen YouTube-speler in een pagina toe).
+- Export (CSV) en back-up (JSON) gaan via de downloadknop van Claude.
+- Deze online voorraad staat los van `data/voorraad.json` van de lokale versie. Overzetten kan met
+  *Download back-up* in de ene versie en *Back-up terugzetten* in de andere.
+
 ## Wat kan het?
 
 - **Showroom**: elke productkaart heeft een eigen vuurwerkanimatie in de kleuren en effecten van het product

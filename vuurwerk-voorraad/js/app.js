@@ -1,7 +1,7 @@
 /*
  * Vuurwerk Voorraad – voorraadbeheer + showroom.
  * Geen frameworks of externe bibliotheken; werkt volledig lokaal.
- * Data: via server.py in data/voorraad.json, anders in de browser (localStorage).
+ * Data: via server.py in data/voorraad.json, als pagina in Claude online in je account, anders in de browser (localStorage).
  */
 (function () {
   'use strict';
@@ -52,6 +52,22 @@
   const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const kloon = (o) => JSON.parse(JSON.stringify(o));
+  const wacht = (ms) => new Promise((klaar) => setTimeout(klaar, ms));
+
+  // Draait de app als pagina in Claude (artifact)? Dan: opslag in het Claude-account,
+  // video's openen op YouTube en downloads via Claude.
+  const IN_CLAUDE = typeof window.claude?.use === 'function';
+  const TAB_ID = 'tab-' + uid();
+  const DB_PAD = 'voorraad/hoofd';
+  async function claudeCap(naam) {
+    try {
+      return IN_CLAUDE ? await window.claude.use(naam) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  const watchUrl = (id) => 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
   const slug = (s) => String(s || 'product').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'product';
   const leesGetal = (v) => {
     if (v == null) return null;
@@ -90,6 +106,9 @@
     p.kleuren = Array.isArray(p.kleuren) ? p.kleuren : [];
     p.videos = Array.isArray(p.videos) ? p.videos.filter((v) => v && /^[\w-]{11}$/.test(v.id)) : [];
     p.show = Object.assign({ stijl: 'fan', kleuren: ['#ffc94d', '#ff5d8f', '#4cc9f0'], effecten: ['peony'], tempo: 3 }, p.show || {});
+    const kleuren = (Array.isArray(p.show.kleuren) ? p.show.kleuren : []).filter((c) => /^#[0-9a-f]{3,8}$/i.test(c));
+    p.show.kleuren = kleuren.length ? kleuren : ['#ffc94d', '#ff5d8f', '#4cc9f0'];
+    p.show.effecten = Array.isArray(p.show.effecten) ? p.show.effecten : ['peony'];
     return p;
   }
 
@@ -105,16 +124,44 @@
   }
 
   // ───────────────────────── opslag ─────────────────────────
+  // Drie manieren:
+  //  - server:  via server.py in data/voorraad.json (lokaal gestart met start.bat)
+  //  - browser: alleen in deze browser (index.html los geopend)
+  //  - claude:  als pagina in Claude; voorraad staat online in je Claude-account en is
+  //             op elk apparaat hetzelfde. Deze browser houdt een kopie voor snel starten.
+  const SYNC_SLEUTEL = SLEUTEL + '-sync';
+
+  // Wijzigingen van dit apparaat die nog niet online stonden, toevoegen aan de online versie.
+  function voegSamen(online, lokaal, bekendeIds) {
+    const s = kloon(online);
+    s.mutaties = Array.isArray(s.mutaties) ? s.mutaties : [];
+    const onlineIds = new Set(s.mutaties.map((m) => m.id));
+    const producten = new Set(s.producten.map((p) => p.id));
+    const nieuw = (lokaal.mutaties || []).filter((m) => !onlineIds.has(m.id) && !bekendeIds.has(m.id) && producten.has(m.productId));
+    s.mutaties.push(...kloon(nieuw));
+    s.mutaties.sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
+    return { samen: s, toegevoegd: nieuw.length };
+  }
+
   const Opslag = {
-    modus: 'browser',
+    modus: IN_CLAUDE ? 'claude' : 'browser',
     timer: 0,
     wachtrij: false,
     laatst: null,
     fout: false,
+    // alleen voor modus 'claude'
+    doc: null,
+    status: 'laden', // laden | traag | ok | geen | luisterfout | weg
+    geladen: false,
+    bezig: false,
+    alleenLezen: false,
+    foutTekst: '',
+    pauze: 5000,
+    sync: { t: 0, ids: new Set() }, // versie die het laatst gelijk was aan de online versie
 
     async laad() {
       let data = null;
-      if (location.protocol.startsWith('http')) {
+      if (!IN_CLAUDE && location.protocol.startsWith('http')) {
         try {
           const r = await fetch('api/voorraad', { cache: 'no-store' });
           if (r.ok) {
@@ -134,10 +181,21 @@
       return geldigeState(data) ? data : null;
     },
 
-    bewaar() {
+    cache() {
       try {
         localStorage.setItem(SLEUTEL, JSON.stringify(state));
       } catch (e) { /* vol of geblokkeerd */ }
+    },
+
+    bewaar() {
+      state.bijgewerkt = Math.max(Date.now(), (state.bijgewerkt || 0) + 1, this.sync.t + 1);
+      this.cache();
+      if (this.modus === 'claude') {
+        this.wachtrij = true;
+        this.planClaude(400);
+        toonOpslagStatus();
+        return;
+      }
       if (this.modus !== 'server') {
         this.laatst = new Date();
         toonOpslagStatus();
@@ -149,6 +207,7 @@
     },
 
     async schrijf(keepalive) {
+      if (this.modus === 'claude') return this.schrijfClaude();
       if (!this.wachtrij) return;
       this.wachtrij = false;
       try {
@@ -167,19 +226,225 @@
       }
       toonOpslagStatus();
     },
+
+    // ── online opslag in Claude ──
+    leesSync() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SYNC_SLEUTEL));
+        if (s && typeof s.t === 'number') this.sync = { t: s.t, ids: new Set(Array.isArray(s.ids) ? s.ids : []) };
+      } catch (e) { /* geen eerdere synchronisatie */ }
+    },
+
+    zetSync(data) {
+      const ids = (data.mutaties || []).map((m) => m.id);
+      this.sync = { t: data.bijgewerkt || 0, ids: new Set(ids) };
+      try {
+        localStorage.setItem(SYNC_SLEUTEL, JSON.stringify({ t: this.sync.t, ids }));
+      } catch (e) { /* geblokkeerd */ }
+    },
+
+    async verbindClaude() {
+      this.leesSync();
+      toonOpslagStatus();
+      const db = await claudeCap('db');
+      if (!db) {
+        this.status = 'geen';
+        toonOpslagStatus();
+        return;
+      }
+      try {
+        this.doc = db.doc(DB_PAD);
+      } catch (e) {
+        this.status = 'geen';
+        toonOpslagStatus();
+        return;
+      }
+      const traag = setTimeout(() => {
+        if (!this.geladen) {
+          this.status = 'traag';
+          toonOpslagStatus();
+        }
+      }, 10000);
+      this.doc.onSnapshot(
+        (snap) => {
+          if (!snap.metadata.fromCache) clearTimeout(traag);
+          this.ontvang(snap);
+        },
+        (fout) => {
+          clearTimeout(traag);
+          this.status = fout && fout.code === 'revoked' ? 'weg' : 'luisterfout';
+          toonOpslagStatus();
+        }
+      );
+    },
+
+    ontvang(snap) {
+      if (snap.metadata.hasPendingWrites) return; // eigen schrijfactie, nog onderweg
+      if (snap.metadata.fromCache && !this.geladen) return; // wacht op het echte antwoord
+      const eerste = !this.geladen;
+      this.geladen = true;
+      if (this.status === 'laden' || this.status === 'traag') this.status = 'ok';
+      const online = snap.exists ? snap.data() : null;
+      const lokaalGewijzigd = !!state.bijgewerkt && state.bijgewerkt !== this.sync.t;
+
+      if (!geldigeState(online)) {
+        // nog niets online: zodra er iets gewijzigd is, gaat de voorraad online
+        if (lokaalGewijzigd) {
+          this.wachtrij = true;
+          this.planClaude(0);
+        }
+        toonOpslagStatus();
+        return;
+      }
+      if (online.schrijver === TAB_ID || (online.bijgewerkt || 0) === this.sync.t) {
+        // onze eigen opgeslagen versie, of niets nieuws; wijzigingen van voor het laden alsnog online zetten
+        if (eerste && lokaalGewijzigd) {
+          this.wachtrij = true;
+          this.planClaude(0);
+        }
+        toonOpslagStatus();
+        return;
+      }
+      if (!lokaalGewijzigd) {
+        this.neemOver(online);
+        if (!eerste) toast('Voorraad bijgewerkt vanaf een ander apparaat.');
+        return;
+      }
+      // beide kanten gewijzigd: online versie + nieuwe verkopen/mutaties van dit apparaat
+      const { samen, toegevoegd } = voegSamen(online, state, this.sync.ids);
+      this.neemOver(online, samen);
+      if (toegevoegd) {
+        state.bijgewerkt = Math.max(Date.now(), (online.bijgewerkt || 0) + 1);
+        this.cache();
+        this.wachtrij = true;
+        this.planClaude(0);
+        toast(`${toegevoegd} ${toegevoegd === 1 ? 'wijziging' : 'wijzigingen'} van dit apparaat samengevoegd met de online voorraad.`, 'ok');
+      } else if (!eerste) toast('Voorraad bijgewerkt vanaf een ander apparaat.');
+    },
+
+    neemOver(online, samen) {
+      const s = kloon(samen || online);
+      delete s.schrijver;
+      s.producten.forEach(normaliseer);
+      s.mutaties = Array.isArray(s.mutaties) ? s.mutaties : [];
+      state = s;
+      this.zetSync(online);
+      this.cache();
+      renderAlles();
+      toonOpslagStatus();
+    },
+
+    planClaude(ms) {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.schrijfClaude(), ms);
+    },
+
+    async schrijfClaude() {
+      if (!this.doc || !this.geladen || this.alleenLezen || this.bezig || !this.wachtrij) return;
+      if (this.status === 'weg') return;
+      this.wachtrij = false;
+      this.bezig = true;
+      toonOpslagStatus();
+      const body = kloon(state);
+      body.schrijver = TAB_ID;
+      let fout = null;
+      for (let poging = 0; poging < 2; poging++) {
+        try {
+          await this.doc.set(body);
+          fout = null;
+          break;
+        } catch (e) {
+          fout = e || {};
+          if (fout.code !== 'unavailable' || poging) break;
+          await wacht(600 + Math.random() * 900);
+        }
+      }
+      this.bezig = false;
+      if (!fout) {
+        this.fout = false;
+        this.foutTekst = '';
+        this.pauze = 5000;
+        this.laatst = new Date();
+        this.zetSync(body);
+        if (this.wachtrij) this.planClaude(400);
+      } else this.schrijfFout(fout, body);
+      toonOpslagStatus();
+    },
+
+    schrijfFout(e, body) {
+      const code = e.code;
+      const eersteFout = !this.fout;
+      this.fout = true;
+      let opnieuw = false;
+      if (code === 'invalid_argument' || code === 'transform_error') {
+        if (JSON.stringify(body).length > 250000) {
+          this.foutTekst = 'De voorraad is te groot om online op te slaan. Download een back-up en verwijder oude mutaties.';
+        } else {
+          // geen schrijfrechten (bijvoorbeeld gedeeld als 'alleen bekijken')
+          this.alleenLezen = true;
+          this.fout = false;
+          toast('Je kunt deze voorraad alleen bekijken. Wijzigingen worden niet online bewaard.', 'fout');
+          return;
+        }
+      } else if (code === 'quota_exceeded') {
+        this.foutTekst = 'De online opslag is vol. Download een back-up.';
+      } else if (code === 'revoked' || code === 'not_granted' || code === 'capability_disabled' || code === 'capability_removed') {
+        this.status = 'weg';
+        this.foutTekst = '';
+      } else {
+        this.foutTekst = 'Online opslaan lukt nu niet. Wordt opnieuw geprobeerd; de wijziging staat wel op dit apparaat.';
+        opnieuw = true;
+      }
+      if (opnieuw) {
+        this.wachtrij = true;
+        this.planClaude(this.pauze);
+        this.pauze = Math.min(this.pauze * 2, 60000);
+      }
+      if (eersteFout && this.foutTekst) toast(this.foutTekst, 'fout');
+    },
   };
 
   function toonOpslagStatus() {
     const el = $('#opslag-status');
     if (!el) return;
     const tijd = Opslag.laatst ? ' · ' + Opslag.laatst.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
-    if (Opslag.modus === 'server') {
-      el.className = 'opslag-status ' + (Opslag.fout ? 'fout' : 'ok');
-      el.textContent = Opslag.fout ? 'Opslaan op schijf mislukt (wel in browser bewaard)' : 'Opgeslagen in data/voorraad.json' + tijd;
+    let klasse = 'ok';
+    let tekst;
+    if (Opslag.modus === 'claude') {
+      const o = Opslag;
+      if (o.status === 'geen') {
+        klasse = 'browser';
+        tekst = 'Online opslag is hier niet beschikbaar: wijzigingen staan alleen op dit apparaat.';
+      } else if (o.status === 'weg') {
+        klasse = 'fout';
+        tekst = 'Online opslag is niet meer beschikbaar: wijzigingen staan alleen op dit apparaat.';
+      } else if (o.alleenLezen) {
+        klasse = 'browser';
+        tekst = 'Alleen bekijken: wijzigingen worden niet online bewaard.';
+      } else if (!o.geladen) {
+        klasse = o.status === 'laden' ? 'browser' : 'fout';
+        tekst = o.status === 'laden'
+          ? 'Voorraad laden uit je Claude-account…'
+          : 'Online opslag is nog niet bereikbaar. Wijzigingen staan voorlopig op dit apparaat en gaan online zodra het weer lukt.';
+      } else if (o.fout) {
+        klasse = 'fout';
+        tekst = o.foutTekst || 'Online opslaan mislukt.';
+      } else if (o.bezig || o.wachtrij) {
+        klasse = 'browser';
+        tekst = 'Opslaan…';
+      } else {
+        tekst = 'Online opgeslagen in je Claude-account' + tijd + '. Op je telefoon en computer zie je dezelfde voorraad.';
+        if (o.status === 'luisterfout') tekst += ' Herlaad de pagina om wijzigingen van andere apparaten te zien.';
+      }
+    } else if (Opslag.modus === 'server') {
+      klasse = Opslag.fout ? 'fout' : 'ok';
+      tekst = Opslag.fout ? 'Opslaan op schijf mislukt (wel in browser bewaard)' : 'Opgeslagen in data/voorraad.json' + tijd;
     } else {
-      el.className = 'opslag-status browser';
-      el.textContent = 'Opgeslagen in deze browser' + tijd + '. Start via start.bat voor opslag op schijf en video’s in de app.';
+      klasse = 'browser';
+      tekst = 'Opgeslagen in deze browser' + tijd + '. Start via start.bat voor opslag op schijf en video’s in de app.';
     }
+    el.className = 'opslag-status ' + klasse;
+    el.textContent = tekst;
   }
 
   function bewaarEnToon() {
@@ -602,17 +867,25 @@
         </div>`;
     }
     const v = p.videos[Math.min(idx, p.videos.length - 1)];
+    const logo = '<svg viewBox="0 0 68 48" aria-hidden="true"><path d="M66.5 7.7a8.6 8.6 0 0 0-6-6C55.2 0 34 0 34 0S12.8 0 7.5 1.6a8.6 8.6 0 0 0-6 6.1C0 13 0 24 0 24s0 11 1.5 16.3a8.6 8.6 0 0 0 6 6C12.8 48 34 48 34 48s21.2 0 26.5-1.6a8.6 8.6 0 0 0 6-6C68 35 68 24 68 24s0-11-1.5-16.3z" fill="#f00"/><path d="M45 24 27 14v20z" fill="#fff"/></svg>';
+    // In Claude mag een pagina geen YouTube-speler of -plaatjes laden: de video opent dan op YouTube zelf.
+    const speler = IN_CLAUDE
+      ? `<a class="video-speler zonder-thumb" href="${esc(watchUrl(v.id))}" target="_blank" rel="noopener" aria-label="Bekijk op YouTube: ${esc(v.titel)}">
+          <span class="video-vonken" aria-hidden="true"></span>
+          <span class="video-play">${logo}</span>
+          <span class="video-extern">Opent YouTube ↗</span>
+          <span class="video-titel">${esc(v.titel)}</span>
+        </a>`
+      : `<div class="video-speler" data-video="${esc(v.id)}" data-titel="${esc(v.titel)}">
+          <img class="video-thumb" src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt="" loading="lazy">
+          <button class="video-play" type="button" aria-label="Speel video: ${esc(v.titel)}">${logo}</button>
+          <span class="video-titel">${esc(v.titel)}</span>
+        </div>`;
     return `
-      <div class="video-speler" data-video="${esc(v.id)}" data-titel="${esc(v.titel)}">
-        <img class="video-thumb" src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt="" loading="lazy">
-        <button class="video-play" type="button" aria-label="Speel video: ${esc(v.titel)}">
-          <svg viewBox="0 0 68 48" aria-hidden="true"><path d="M66.5 7.7a8.6 8.6 0 0 0-6-6C55.2 0 34 0 34 0S12.8 0 7.5 1.6a8.6 8.6 0 0 0-6 6.1C0 13 0 24 0 24s0 11 1.5 16.3a8.6 8.6 0 0 0 6 6C12.8 48 34 48 34 48s21.2 0 26.5-1.6a8.6 8.6 0 0 0 6-6C68 35 68 24 68 24s0-11-1.5-16.3z" fill="#f00"/><path d="M45 24 27 14v20z" fill="#fff"/></svg>
-        </button>
-        <span class="video-titel">${esc(v.titel)}</span>
-      </div>
+      ${speler}
       ${p.videos.length > 1 ? `<div class="video-tabs">${p.videos.map((x, i) => `<button type="button" class="chip" data-video-idx="${i}" aria-pressed="${i === idx}">Video ${i + 1}</button>`).join('')}</div>` : ''}
       <div class="video-links">
-        <a href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">Open op YouTube ↗</a>
+        ${IN_CLAUDE ? '' : `<a href="${esc(watchUrl(v.id))}" target="_blank" rel="noopener">Open op YouTube ↗</a>`}
         <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(p.zoekterm || p.naam + ' vuurwerk')}" target="_blank" rel="noopener">Meer video’s zoeken ↗</a>
         <button type="button" class="link-knop" data-video-weg="${esc(v.id)}">Ontkoppel deze video</button>
       </div>`;
@@ -985,7 +1258,26 @@
   }
 
   // ───────────────────────── export / import ─────────────────────────
-  function download(naam, inhoud, type) {
+  let claudeDownloads = null; // in Claude: bestanden aanbieden via de downloads-functie
+
+  async function download(naam, inhoud, type) {
+    if (IN_CLAUDE) {
+      if (!claudeDownloads) {
+        toast('Downloaden kan hier niet. Open de pagina in een browser op een computer.', 'fout');
+        return;
+      }
+      try {
+        await claudeDownloads.save({ filename: naam, data: inhoud });
+        toast('Bestand opgeslagen.', 'ok');
+      } catch (e) {
+        const code = e && e.code;
+        if (code === 'declined') return;
+        if (code === 'host_unavailable') toast('Deze app kan geen bestanden opslaan. Open de pagina in een browser of op een computer.', 'fout');
+        else if (code === 'rate_limited') toast('Er staat al een download klaar. Probeer het zo nog eens.', 'fout');
+        else toast('Downloaden is niet gelukt.', 'fout');
+      }
+      return;
+    }
     const blob = new Blob([inhoud], { type });
     const url = URL.createObjectURL(blob);
     const a = Object.assign(document.createElement('a'), { href: url, download: naam });
@@ -1186,7 +1478,7 @@
       const tab = e.target.closest('[data-tab]');
       const vidIdx = e.target.closest('[data-video-idx]');
       const vidWeg = e.target.closest('[data-video-weg]');
-      const play = e.target.closest('.video-speler:not(.speelt)');
+      const play = !IN_CLAUDE && e.target.closest('.video-speler:not(.speelt)');
 
       if (tab) {
         ui.detailTab = tab.dataset.tab;
@@ -1357,11 +1649,23 @@
     if (Opslag.modus === 'server') {
       Opslag.wachtrij = true;
       Opslag.schrijf();
-    } else Opslag.bewaar();
+    } else if (Opslag.modus !== 'claude') Opslag.bewaar();
 
     koppelEvents();
     renderAlles();
     toonOpslagStatus();
+
+    if (IN_CLAUDE) {
+      // eerst tonen wat dit apparaat nog weet, dan de online voorraad erbij halen
+      Opslag.verbindClaude();
+      claudeCap('downloads').then((d) => {
+        claudeDownloads = d;
+        if (!d) $$('[data-actie="csv"], [data-actie="backup"]').forEach((b) => { b.hidden = true; });
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && Opslag.wachtrij) Opslag.schrijfClaude();
+      });
+    }
 
     const kop = $('.kop-lucht');
     const alleKleuren = [...new Set(state.producten.flatMap((p) => p.show.kleuren))].slice(0, 12);
