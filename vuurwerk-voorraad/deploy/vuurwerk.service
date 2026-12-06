@@ -1,0 +1,29 @@
+# systemd-service: alternatief voor Docker.
+#   sudo useradd --system --home-dir /opt/vuurwerk --shell /usr/sbin/nologin vuurwerk
+#   sudo cp -r . /opt/vuurwerk && sudo cp deploy/vuurwerk.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now vuurwerk
+#   sudo -u vuurwerk VUURWERK_DATA=/var/lib/vuurwerk python3 /opt/vuurwerk/server.py --stel-login
+[Unit]
+Description=Vuurwerkwinkel (vuurwerk.enshrouded.site)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vuurwerk
+Group=vuurwerk
+WorkingDirectory=/opt/vuurwerk
+Environment=VUURWERK_DOMEIN=vuurwerk.enshrouded.site
+Environment=VUURWERK_DATA=/var/lib/vuurwerk
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/vuurwerk/server.py --host 127.0.0.1 --poort 8000 --geen-browser
+Restart=on-failure
+RestartSec=3
+StateDirectory=vuurwerk
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

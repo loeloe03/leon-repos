@@ -1,0 +1,29 @@
+# Start met:  docker compose up -d --build
+# Login instellen (eenmalig):  docker compose exec vuurwerk python server.py --stel-login
+services:
+  vuurwerk:
+    build: .
+    container_name: vuurwerk
+    restart: unless-stopped
+    environment:
+      VUURWERK_DOMEIN: ${VUURWERK_DOMEIN:-vuurwerk.enshrouded.site}
+    volumes:
+      - vuurwerk-data:/data
+    # Geen open poort nodig: de Cloudflare Tunnel praat via het interne Docker-netwerk.
+    # Draait cloudflared al los op de server (niet in deze compose)? Haal dan de # hieronder weg
+    # en laat de tunnel wijzen naar http://localhost:8000
+    # ports:
+    #   - "127.0.0.1:8000:8000"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: vuurwerk-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Zet TUNNEL_TOKEN in het bestand .env}
+    depends_on:
+      - vuurwerk
+
+volumes:
+  vuurwerk-data:

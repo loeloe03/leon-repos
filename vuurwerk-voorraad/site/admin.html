@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Beheer · Vuurwerk</title>
+  <meta name="theme-color" content="#0b0d1d">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/stijl.css">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body class="beheer">
+  <!-- inloggen -->
+  <main class="login" id="login" hidden>
+    <form class="login-kaart" id="login-form" autocomplete="on">
+      <div class="merkteken"><span class="merkteken-icoon" aria-hidden="true">✦</span><strong>Beheer</strong></div>
+      <h1>Inloggen</h1>
+      <p class="melding melding-fout" id="login-fout" hidden></p>
+      <label>Gebruikersnaam <input name="gebruiker" autocomplete="username" required maxlength="60" autocapitalize="none" spellcheck="false"></label>
+      <label>Wachtwoord <input name="wachtwoord" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <button class="knop knop-primair knop-breed" type="submit">Inloggen</button>
+      <div class="melding" id="geen-account" hidden>
+        <strong>Er is nog geen admin-account.</strong>
+        Stel het in op de server met<br><code>python3 server.py --stel-login</code><br>
+        of in Docker: <code>docker compose exec vuurwerk python server.py --stel-login</code>
+      </div>
+      <a class="klein" href="/">← Naar de winkel</a>
+    </form>
+  </main>
+
+  <!-- beheeromgeving -->
+  <div id="app" hidden>
+    <header class="kop">
+      <div class="kop-balk">
+        <a class="merkteken" href="/admin">
+          <span class="merkteken-icoon" aria-hidden="true">✦</span>
+          <span class="merkteken-tekst"><strong>Beheer</strong><small id="winkelnaam-klein"></small></span>
+        </a>
+        <nav class="tabs" id="tabs" aria-label="Onderdelen">
+          <button type="button" data-tab="overzicht">Overzicht</button>
+          <button type="button" data-tab="voorraad">Voorraad</button>
+          <button type="button" data-tab="bestellingen">Bestellingen <span class="tab-teller" id="teller-concepten" hidden></span></button>
+          <button type="button" data-tab="aanbiedingen">Aanbiedingen</button>
+          <button type="button" data-tab="logboek">Logboek</button>
+          <button type="button" data-tab="instellingen">Instellingen</button>
+        </nav>
+        <div class="kop-acties">
+          <a class="knop knop-klein" href="/" target="_blank" rel="noopener">Winkel ↗</a>
+          <button class="knop knop-klein" type="button" id="uitloggen" title="Uitloggen">Uitloggen</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="beheer-inhoud">
+      <section class="paneel" data-paneel="overzicht" id="paneel-overzicht"></section>
+
+      <section class="paneel" data-paneel="voorraad" hidden>
+        <div class="paneel-kop">
+          <h1>Voorraad</h1>
+          <div class="paneel-acties">
+            <input type="search" id="voorraad-zoek" placeholder="Zoek product…" autocomplete="off">
+            <select id="voorraad-filter">
+              <option value="alle">Alle producten</option>
+              <option value="tekoop">Te koop</option>
+              <option value="niet">Niet te koop</option>
+              <option value="op">Uitverkocht</option>
+            </select>
+            <button class="knop knop-primair" type="button" data-actie="nieuw-product">+ Nieuw product</button>
+          </div>
+        </div>
+        <div class="tabel-vak"><table class="tabel" id="voorraad-tabel"></table></div>
+        <p class="klein">Kostprijs = inkoopprijs incl. 21% btw gedeeld door het aantal ingekochte stuks. <strong>Te koop</strong> = voorraad min reserve, binnen de verkooplimiet. Dat aantal zien klanten in de winkel.</p>
+      </section>
+
+      <section class="paneel" data-paneel="bestellingen" hidden>
+        <div class="paneel-kop">
+          <h1>Bestellingen</h1>
+          <div class="paneel-acties">
+            <input type="search" id="bestelling-zoek" placeholder="Zoek klant of nummer…" autocomplete="off">
+            <div class="chips" id="bestelling-filter" role="group" aria-label="Status">
+              <button class="chip" type="button" data-status="concept" aria-pressed="false">Concept</button>
+              <button class="chip" type="button" data-status="afgerond" aria-pressed="false">Afgerond</button>
+              <button class="chip" type="button" data-status="geannuleerd" aria-pressed="false">Geannuleerd</button>
+              <button class="chip" type="button" data-status="alle" aria-pressed="true">Alle</button>
+            </div>
+            <button class="knop knop-primair" type="button" data-actie="nieuwe-bestelling">+ Nieuwe bestelling</button>
+          </div>
+        </div>
+        <div class="tabel-vak"><table class="tabel" id="bestellingen-tabel"></table></div>
+      </section>
+
+      <section class="paneel" data-paneel="aanbiedingen" hidden>
+        <div class="paneel-kop">
+          <h1>Aanbiedingen</h1>
+          <div class="paneel-acties">
+            <span class="niet-opgeslagen" id="aanbiedingen-status" hidden>Niet opgeslagen wijzigingen</span>
+            <button class="knop" type="button" data-actie="aanbiedingen-herstel">Wijzigingen ongedaan maken</button>
+            <button class="knop knop-primair" type="button" data-actie="aanbiedingen-opslaan">Opslaan</button>
+          </div>
+        </div>
+        <h2>Voordeelpakketten</h2>
+        <p class="klein">Een pakket boekt bij het doordrukken de losse producten af. Alleen actieve pakketten zijn zichtbaar in de winkel.</p>
+        <div class="pakket-editor" id="pakket-editor"></div>
+        <button class="knop" type="button" data-actie="pakket-toevoegen">+ Pakket toevoegen</button>
+        <h2 class="ruimte-boven">Gratis vanaf een bedrag</h2>
+        <p class="klein">Vanaf het bedrag (subtotaal) krijgt de klant de cadeaus van de hoogste trap die hij haalt. Cadeaus worden beperkt tot wat er te koop is.</p>
+        <div class="trap-editor" id="trap-editor"></div>
+        <button class="knop" type="button" data-actie="trap-toevoegen">+ Trap toevoegen</button>
+      </section>
+
+      <section class="paneel" data-paneel="logboek" hidden>
+        <div class="paneel-kop">
+          <h1>Logboek</h1>
+          <div class="paneel-acties">
+            <select id="logboek-product"><option value="">Alle producten</option></select>
+            <select id="logboek-reden">
+              <option value="">Alle soorten</option>
+              <option value="bestelling">Bestellingen</option>
+              <option value="annulering">Annuleringen</option>
+              <option value="bijboeking">Bijboekingen</option>
+              <option value="correctie">Correcties</option>
+            </select>
+          </div>
+        </div>
+        <div class="tabel-vak"><table class="tabel" id="logboek-tabel"></table></div>
+      </section>
+
+      <section class="paneel" data-paneel="instellingen" hidden>
+        <h1>Instellingen</h1>
+        <div class="instellingen-raster">
+          <form class="blok formulier" id="instellingen-form">
+            <h2 class="breed">Winkel</h2>
+            <label>Winkelnaam <input name="winkelnaam" required maxlength="60"></label>
+            <label>Ondertitel <input name="ondertitel" maxlength="120"></label>
+            <label class="breed">Introductietekst <textarea name="intro" rows="3" maxlength="600"></textarea></label>
+            <label>WhatsApp-nummer <input name="whatsapp" inputmode="tel" placeholder="31612345678" maxlength="20"></label>
+            <label>E-mailadres <input name="email" type="email" maxlength="120"></label>
+            <label class="breed">Afhalen / bezorgen <textarea name="afhaalinfo" rows="2" maxlength="600"></textarea></label>
+            <label class="breed">Voettekst <textarea name="voettekst" rows="2" maxlength="400"></textarea></label>
+            <p class="klein breed">Met een WhatsApp-nummer krijgen klanten een knop om hun bestellijst direct naar je te sturen.</p>
+            <div class="breed knoppen-rij"><button class="knop knop-primair" type="submit">Opslaan</button></div>
+          </form>
+
+          <div class="instellingen-kolom">
+            <form class="blok formulier" id="account-form" autocomplete="off">
+              <h2 class="breed">Login wijzigen</h2>
+              <label class="breed">Huidig wachtwoord <input name="huidig" type="password" autocomplete="current-password" required></label>
+              <label class="breed">Gebruikersnaam <input name="gebruiker" autocomplete="username" maxlength="60" autocapitalize="none" spellcheck="false"></label>
+              <label>Nieuw wachtwoord <input name="nieuw" type="password" autocomplete="new-password" minlength="10" required></label>
+              <label>Herhaal nieuw wachtwoord <input name="herhaal" type="password" autocomplete="new-password" minlength="10" required></label>
+              <p class="klein breed">Minimaal 10 tekens. Na het wijzigen moet je op andere apparaten opnieuw inloggen.</p>
+              <div class="breed knoppen-rij"><button class="knop knop-primair" type="submit">Login opslaan</button></div>
+            </form>
+
+            <div class="blok">
+              <h2>Back-up &amp; export</h2>
+              <p class="klein">De server maakt elke dag automatisch een back-up in <code>data/backups</code>.</p>
+              <div class="knoppen-rij links">
+                <a class="knop" href="/api/admin/export.csv" download>Voorraad als CSV (Excel)</a>
+                <a class="knop" href="/api/admin/export.json" download>Volledige back-up (JSON)</a>
+              </div>
+              <h3 class="ruimte-boven">Back-up terugzetten</h3>
+              <p class="klein">Vervangt alle producten, bestellingen en instellingen door de back-up.</p>
+              <label class="knop knop-gevaar bestand-knop">Back-up kiezen… <input type="file" id="backup-bestand" accept="application/json,.json"></label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- product bewerken -->
+  <dialog id="product-venster" class="venster venster-breed" aria-labelledby="product-titel">
+    <form id="product-form" class="venster-inhoud" novalidate>
+      <div class="venster-kop">
+        <h2 id="product-titel">Product</h2>
+        <button class="sluit" type="button" data-sluit aria-label="Sluiten">✕</button>
+      </div>
+      <div class="product-raster">
+        <fieldset class="formulier">
+          <legend>Algemeen</legend>
+          <label class="breed">Naam <input name="naam" required maxlength="120"></label>
+          <label>Bestelcode <input name="code" required maxlength="5" pattern="[A-Za-z][A-Za-z0-9]{0,4}" class="hoofdletters" title="Letter + max. 4 letters/cijfers"></label>
+          <label>Categorie
+            <select name="categorie">
+              <option value="compound">Compound</option>
+              <option value="cake">Cake</option>
+              <option value="pakket">Pakket (meerdere cakes)</option>
+              <option value="fontein">Fontein</option>
+              <option value="grond">Grondvuurwerk</option>
+            </select>
+          </label>
+          <label>Merk <input name="merk" maxlength="120"></label>
+          <label>Artikelnummer <input name="artikel" maxlength="40"></label>
+          <label>Type <input name="type" maxlength="80" placeholder="Bijv. compound cake, fontein"></label>
+          <label>Eenheid <input name="eenheid" maxlength="40" placeholder="stuk, pakket, set van 2"></label>
+          <label class="breed">Naam op inkooplijst <input name="lijstnaam" maxlength="120"></label>
+          <label class="breed">Inhoud kort <input name="inhoudKort" maxlength="80" placeholder="Bijv. 5 cakes · 75 schoten"></label>
+          <label class="breed">Wat krijgt de klant precies? <textarea name="inhoud" rows="2" maxlength="600"></textarea></label>
+          <label class="breed">Omschrijving <textarea name="omschrijving" rows="3" maxlength="1000"></textarea></label>
+          <label>Schoten <input name="schoten" maxlength="40"></label>
+          <label>Kruit (NEM) <input name="kruit" maxlength="40"></label>
+          <label>Kaliber <input name="kaliber" maxlength="40"></label>
+          <label>Brandduur <input name="duur" maxlength="40"></label>
+          <label class="breed">Effecten <small>(komma-gescheiden)</small> <input name="effecten"></label>
+          <label class="breed">Kleuren <small>(komma-gescheiden)</small> <input name="kleuren"></label>
+        </fieldset>
+
+        <div class="product-kolom">
+          <fieldset class="formulier">
+            <legend>Verkoop</legend>
+            <label>Verkoopprijs (€) <input name="prijs" type="number" step="0.01" min="0" required></label>
+            <label>Adviesprijs (€) <input name="adviesprijs" type="number" step="0.01" min="0" placeholder="optioneel"></label>
+            <div class="breed">
+              <span class="veld-kop">Staffelprijzen</span>
+              <div id="staffels" class="mini-lijst"></div>
+              <button class="knop knop-klein" type="button" data-actie="staffel-erbij">+ Staffel</button>
+            </div>
+            <label class="vinkje breed"><input name="verkoopbaar" type="checkbox"> Te koop in de winkel</label>
+            <label class="vinkje breed"><input name="aanbieding" type="checkbox"> Toon label ‘Aanbieding’</label>
+          </fieldset>
+
+          <fieldset class="formulier">
+            <legend>Voorraad</legend>
+            <label id="start-voorraad-veld">Voorraad <input name="voorraad" type="number" min="0" step="1"></label>
+            <p class="klein" id="huidige-voorraad"></p>
+            <label>Reserve (niet verkopen) <input name="reserve" type="number" min="0" step="1"></label>
+            <label>Max. te verkopen totaal <input name="verkoopLimiet" type="number" min="0" step="1" placeholder="geen limiet"></label>
+          </fieldset>
+
+          <fieldset class="formulier">
+            <legend>Inkoop (excl. btw)</legend>
+            <label>Levering <input name="levering" type="number" min="0" step="1"></label>
+            <label>Aantal <input name="ink_aantal" type="number" min="0" step="any"></label>
+            <label>Soort <input name="soort" maxlength="20" placeholder="doos, st"></label>
+            <label>Prijs per soort (€) <input name="ink_prijs" type="number" min="0" step="0.01"></label>
+            <label>Stuks totaal <input name="stuksTotaal" type="number" min="0" step="1"></label>
+            <p class="breed kost-uitleg" id="kost-uitleg"></p>
+          </fieldset>
+        </div>
+
+        <fieldset class="breed-vak">
+          <legend>Video's</legend>
+          <div id="videos" class="video-lijst"></div>
+          <button class="knop knop-klein" type="button" data-actie="video-erbij">+ Video (YouTube-link)</button>
+        </fieldset>
+
+        <label class="breed-vak veld">Interne notitie <textarea name="opmerking" rows="2" maxlength="1000"></textarea></label>
+      </div>
+      <p class="melding melding-fout" id="product-fout" hidden></p>
+      <div class="knoppen-rij">
+        <button class="knop knop-gevaar rechts-weg" type="button" data-actie="product-verwijderen" id="product-verwijderen">Verwijderen</button>
+        <button class="knop" type="button" data-sluit>Annuleren</button>
+        <button class="knop knop-primair" type="submit">Opslaan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- voorraad aanpassen -->
+  <dialog id="voorraad-venster" class="venster venster-klein" aria-labelledby="voorraad-titel">
+    <form id="voorraad-form" class="venster-inhoud">
+      <h2 id="voorraad-titel">Voorraad aanpassen</h2>
+      <p id="voorraad-huidig"></p>
+      <div class="keuze">
+        <label><input type="radio" name="soort" value="bijboeking" checked> Nieuwe levering bijboeken</label>
+        <label><input type="radio" name="soort" value="correctie"> Correctie na telling</label>
+      </div>
+      <div class="formulier">
+        <label class="breed" id="voorraad-label">Aantal erbij <input name="aantal" type="number" step="1" required></label>
+        <label class="breed">Notitie <input name="notitie" maxlength="200" placeholder="Optioneel"></label>
+      </div>
+      <p class="klein" id="voorraad-uitkomst"></p>
+      <div class="knoppen-rij">
+        <button class="knop" type="button" data-sluit>Annuleren</button>
+        <button class="knop knop-primair" type="submit">Opslaan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- bestelling -->
+  <dialog id="bestelling-venster" class="venster venster-breed" aria-labelledby="bestelling-titel">
+    <div class="venster-inhoud" id="bestelling-inhoud"></div>
+  </dialog>
+
+  <!-- bevestigen -->
+  <dialog id="bevestig" class="venster venster-klein">
+    <form method="dialog" class="venster-inhoud">
+      <h2 id="bevestig-titel"></h2>
+      <div id="bevestig-tekst"></div>
+      <div class="knoppen-rij">
+        <button class="knop" value="nee">Annuleren</button>
+        <button class="knop knop-primair" value="ja" id="bevestig-ja">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="alleen-print" id="print-vak"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="/prijzen.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

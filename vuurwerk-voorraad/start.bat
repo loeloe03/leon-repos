@@ -1,15 +1,15 @@
 @echo off
-title Vuurwerk Voorraad
+title Vuurwerkwinkel
 cd /d "%~dp0"
-where py >nul 2>nul
-if %errorlevel%==0 (
-  py server.py
-) else (
-  python server.py
+set PY=python
+where py >nul 2>nul && set PY=py
+if not exist data\admin.json (
+  echo Eerst een admin-login instellen:
+  %PY% server.py --stel-login
 )
+%PY% server.py
 if errorlevel 1 (
   echo.
   echo Kon de server niet starten. Is Python geinstalleerd? Zie https://www.python.org/downloads/
-  echo Je kunt index.html ook direct openen; video's openen dan op YouTube.
 )
 pause

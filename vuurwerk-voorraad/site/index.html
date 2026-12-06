@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vuurwerk</title>
+  <meta name="description" content="Vuurwerk voor oud en nieuw: compounds, cakes, pakketten en fonteinen met productvideo's. Stel je bestelling samen en stuur je lijst door.">
+  <meta name="theme-color" content="#0b0d1d">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="stijl.css">
+</head>
+<body class="winkel">
+  <a class="sla-over" href="#assortiment">Naar het assortiment</a>
+
+  <header class="kop">
+    <div class="kop-balk">
+      <a class="merkteken" href="/">
+        <span class="merkteken-icoon" aria-hidden="true">✦</span>
+        <span class="merkteken-tekst"><strong id="winkelnaam">Vuurwerk</strong><small id="ondertitel"></small></span>
+      </a>
+      <button class="mand-knop" id="mand-knop" type="button" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="19.5" r="1.5" fill="currentColor"/><circle cx="17" cy="19.5" r="1.5" fill="currentColor"/></svg>
+        <span class="mand-knop-tekst">Winkelmand</span>
+        <span class="mand-teller" id="mand-aantal">0</span>
+        <span class="mand-knop-totaal" id="mand-totaal">€ 0,00</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="inhoud">
+    <section class="hero">
+      <div class="hero-tekst">
+        <p class="bovenkop">Oud &amp; nieuw</p>
+        <h1 id="hero-titel">Het mooiste vuurwerk, scherp geprijsd</h1>
+        <p id="intro" class="intro"></p>
+      </div>
+      <div class="cadeau-kaart" id="cadeau-kaart" hidden>
+        <h2>Gratis vuurwerk bij je bestelling</h2>
+        <ol class="trappen" id="trappen"></ol>
+        <p class="klein">De cadeaus komen automatisch in je winkelmand, zolang de voorraad strekt.</p>
+      </div>
+    </section>
+
+    <section class="sectie" id="aanbiedingen" hidden>
+      <div class="sectie-kop">
+        <h2>Aanbiedingen</h2>
+        <p>Voordeelpakketten en: hoe meer je neemt, hoe lager de prijs per stuk.</p>
+      </div>
+      <div class="pakket-rij" id="pakketten"></div>
+      <div class="staffel-rij" id="staffel-producten"></div>
+    </section>
+
+    <section class="sectie" id="assortiment">
+      <div class="sectie-kop">
+        <h2>Assortiment</h2>
+        <p>Klik op een product voor de video, de inhoud en alle details.</p>
+      </div>
+      <div class="filters">
+        <label class="zoek">
+          <span class="sr">Zoeken</span>
+          <input type="search" id="zoek" placeholder="Zoek op naam, merk of effect…" autocomplete="off">
+        </label>
+        <div class="chips" id="categorie-chips" role="group" aria-label="Categorie"></div>
+        <label class="sorteer">Sorteer
+          <select id="sorteer">
+            <option value="standaard">Aanbevolen</option>
+            <option value="prijs-op">Prijs laag → hoog</option>
+            <option value="prijs-af">Prijs hoog → laag</option>
+            <option value="schoten">Meeste schoten</option>
+            <option value="naam">Naam</option>
+          </select>
+        </label>
+      </div>
+      <div class="raster" id="producten" aria-live="polite"></div>
+      <p class="leeg" id="geen-resultaat" hidden>Geen producten gevonden.</p>
+    </section>
+  </main>
+
+  <footer class="voet">
+    <div class="voet-inhoud">
+      <p id="afhaalinfo"></p>
+      <p id="contact"></p>
+      <p class="klein" id="voettekst"></p>
+    </div>
+  </footer>
+
+  <button class="zwevende-mand" id="zwevende-mand" type="button" hidden>
+    <span>Bekijk winkelmand</span>
+    <strong id="zwevend-totaal">€ 0,00</strong>
+  </button>
+
+  <!-- winkelmand -->
+  <dialog id="mand" class="lade" aria-labelledby="mand-titel">
+    <div class="lade-kop">
+      <h2 id="mand-titel">Winkelmand</h2>
+      <button class="sluit" type="button" data-sluit aria-label="Sluiten">✕</button>
+    </div>
+    <div class="lade-inhoud" id="mand-inhoud"></div>
+    <div class="lade-voet" id="mand-voet"></div>
+  </dialog>
+
+  <!-- productdetails -->
+  <dialog id="detail" class="venster venster-breed" aria-labelledby="detail-naam">
+    <button class="sluit sluit-zwevend" type="button" data-sluit aria-label="Sluiten">✕</button>
+    <div id="detail-inhoud"></div>
+  </dialog>
+
+  <!-- bestellijst maken -->
+  <dialog id="export" class="venster" aria-labelledby="export-titel">
+    <button class="sluit sluit-zwevend" type="button" data-sluit aria-label="Sluiten">✕</button>
+    <div class="venster-inhoud">
+      <h2 id="export-titel">Je bestellijst</h2>
+      <p class="klein">Vul je naam in en stuur de lijst door. Je bestelling is pas definitief als we die samen hebben bevestigd.</p>
+      <form id="export-form" class="formulier" autocomplete="on">
+        <label>Naam <input name="naam" required maxlength="80" autocomplete="name"></label>
+        <label>Telefoon <input name="telefoon" maxlength="30" autocomplete="tel" inputmode="tel"></label>
+        <label class="breed">Opmerking <textarea name="opmerking" rows="2" maxlength="400" placeholder="Bijvoorbeeld wanneer je het wilt ophalen"></textarea></label>
+      </form>
+      <pre class="lijst-voorbeeld" id="export-tekst"></pre>
+      <p class="bestelcode">Bestelcode: <strong id="export-code"></strong></p>
+      <div class="export-knoppen" id="export-knoppen"></div>
+    </div>
+  </dialog>
+
+  <!-- bevestigen -->
+  <dialog id="bevestig" class="venster venster-klein">
+    <form method="dialog" class="venster-inhoud">
+      <h2 id="bevestig-titel"></h2>
+      <p id="bevestig-tekst"></p>
+      <div class="knoppen-rij">
+        <button class="knop" value="nee">Annuleren</button>
+        <button class="knop knop-primair" value="ja" id="bevestig-ja">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="alleen-print" id="print-lijst"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="prijzen.js"></script>
+  <script src="winkel.js"></script>
+</body>
+</html>
