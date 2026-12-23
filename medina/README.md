@@ -5,6 +5,7 @@ Een klein 3D-spel voor de telefoon. Marco loopt vrij door een medina in Marokko,
 ## Spelen
 
 - **Alleen:** open `medina.html` in Chrome.
+- **Nieuw in 1.2:** verkopers lopen achter je aan (de prijs zakt zolang je doorloopt) en een agent houdt je aan als je rent op het plein: boete, koffiegeld of wegrennen.
 - **Samen, via een hotspot (Android, iPhone, laptop):**
   1. Installeer `medina.apk` op één Android-telefoon. Die telefoon is de gastheer.
   2. Zet de hotspot aan en open in het spel *Samen spelen*.
