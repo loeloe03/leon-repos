@@ -81,7 +81,7 @@ def woestijn(out, tex, size, q):
     t0 = time.time(); h, W0 = D.terrein(); K, W = M.bouw(h); K.layout(size); SD, SC, ES = D.SUN, np.array([1.0, .80, .56]), 4.6; spp = lambda n: max(int(n*q), 4); H = np.round(h*100).astype(np.int32)
     # zand rond de plekken kaatst licht en geeft schaduw
     for x, z in {(round(p['v'][:, 0].mean()/60)*60, round(p['v'][:, 2].mean()/60)*60) for p in K.p}:
-        g = np.arange(-40, 41, 2); X, Z = np.meshgrid(x+g, z+g); I = np.arange(41*41).reshape(41, 41); K.block(np.stack([X, W['hoog'](X.ravel(), Z.ravel()).reshape(X.shape)-.03, Z], -1).reshape(-1, 3), np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4))
+        g = np.arange(-40, 41, 2); X, Z = np.meshgrid(x+g, z+g); I = np.arange(41*41).reshape(41, 41); K.block(np.stack([X, M.ndi.map_coordinates(h, [Z-D.O, X-D.O], order=1, mode='nearest')-.03, Z], -1).reshape(-1, 3), np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4))
     pp = np.array([[0., 50, 0]]); B = bake.Baker(K, size, tex, (np.repeat(pp, 6, 0), D6), SD)
     for i, o in enumerate(o for o in bpy.data.objects if o.name.startswith('occ')): c = o.data.color_attributes['alb']; c.data.foreach_set('color', np.tile(np.r_[lin('#d9a066'), 1.], len(o.data.vertices)).astype(np.float32))
     bake.world((0, 0, 0), (0, 0, 0), (0, 0, 0)); sun = bake.sun(SD, ES, 1.0); R = {}

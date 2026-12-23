@@ -46,7 +46,7 @@ export class Praat {
 
   // ------------------------------------------------ per beeld: hoe hard hoor je wie, en monden die meebewegen
   update(dt) {
-    const c = this.app.audio.c, md = this.app.medina; if (!this.v.size && !this.aan) return;
+    const c = this.app.audio.c, md = this.app.woestijn && this.app.mode === this.app.woestijn ? this.app.woestijn : this.app.medina; if (!this.v.size && !this.aan) return;
     if (this.an) { this.mijn += (niveau(this.an, this.buf) - this.mijn) * .4; if (md.marco) md.marco.mouth = Math.min(.5, this.mijn * .8); this.knop.style.setProperty('--v', this.mijn.toFixed(2)); }
     for (const o of this.v.values()) {
       if (!o.st) continue; if (!o.src) { if (!c) continue; o.src = c.createMediaStreamSource(o.st); o.an = c.createAnalyser(); o.an.fftSize = 512; o.gain = c.createGain(); o.gain.gain.value = 0; o.src.connect(o.an); o.src.connect(o.gain); if (c.createStereoPanner) { o.pan = c.createStereoPanner(); o.gain.connect(o.pan).connect(c.destination); } else o.gain.connect(c.destination); }
@@ -54,7 +54,7 @@ export class Praat {
     }
   }
   sterkte(s) {
-    const S = this.app.S; if (!s) return [1, 0]; const md = this.app.medina, mij = md.ttl ? 2 : this.app.mode === this.app.nights ? 1 : 0; if (mij === 2 || s.m === 2 || mij === 1 && s.m === 1) return [1, 0]; if (S.praat === 'overal') return [1, 0]; if (mij !== s.m) return [.3, 0];
+    const S = this.app.S; if (!s) return [1, 0]; const wo = this.app.woestijn && this.app.mode === this.app.woestijn, md = wo ? this.app.woestijn : this.app.medina, mij = md.ttl ? 2 : this.app.mode === this.app.nights ? 1 : wo ? 3 : 0; if (mij === 2 || s.m === 2 || mij === 1 && s.m === 1) return [1, 0]; if (S.praat === 'overal') return [1, 0]; if (mij !== s.m) return [.3, 0];
     const dx = s.x - md.P.x, dz = s.z - md.P.z, d = Math.hypot(dx, dz), k = Math.min(1, Math.max(0, 1 - (d - 3) / 21)); if (d < .5) return [1, 0]; const r = this.r.setFromMatrixColumn(md.cam.matrixWorld, 0); return [k * k * (3 - 2 * k), Math.max(-.7, Math.min(.7, (dx * r.x + dz * r.z) / d * .7))];
   }
   toon() { const n = this.samen.sp.size; this.knop.classList.toggle('weg', !this.net.on || !n && !this.aan); this.knop.classList.toggle('aan', this.aan); const p = [...this.v.values()].filter(o => o.aan).length; this.knop.innerHTML = ico(this.aan ? 'mic' : 'micuit') + (p ? `<span>${p}</span>` : ''); }

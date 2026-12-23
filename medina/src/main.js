@@ -6,6 +6,7 @@ import { UI, Input, Kantel, stand, el, knop, ico } from './ui.js';
 import { Sound } from './audio.js';
 import { Medina } from './medina.js';
 import { Nights } from './nights.js';
+import { Woestijn } from './woestijn.js';
 import { Samen, WIE, netjes, schoon } from './samen.js';
 
 const q = new URLSearchParams(location.search.slice(1) || location.hash.slice(1)), store = { get() { try { return JSON.parse(localStorage.getItem('marco-medina') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('marco-medina', JSON.stringify(v)); } catch {} } };
@@ -36,6 +37,10 @@ class App {
   async riad(gastheer = 0) {
     await this.ui.fade(async () => { const w = this.ui.add(el('div', 'midden donker', '<div class="ster"></div><p>De deur kraakt open…</p>')); await new Promise(f => setTimeout(f, 60)); if (!this.nights) { await this.A.bundle('riad'); this.nights = new Nights(this); await this.nights.build(); } this.enter(this.nights); gastheer ? this.nights.sluip(gastheer) : this.nights.title(); w.remove(); });
   }
+  async naarWoestijn() {
+    await this.ui.fade(async () => { const w = this.ui.add(el('div', 'midden donker', '<div class="ster"></div><p>De woestijn in…</p>')); await new Promise(f => setTimeout(f, 60)); try { if (!this.woestijn) { await this.A.bundle('woestijn'); const d = new Woestijn(this); await d.build(); this.woestijn = d; } const P = this.woestijn.P; Object.assign(P, { x: this.samen.net.on ? (this.samen.net.id % 4 - 1.5) * 1.2 : 0, z: 386, yaw: Math.PI, v: 0, gy: undefined }); this.woestijn.rig.yaw = Math.PI; this.woestijn.gy = undefined; this.enter(this.woestijn); this.woestijn.follow(0); this.samen.net.stuur({ k: 'bv' }); } finally { w.remove(); } });
+  }
+  async uitWoestijn() { await this.ui.fade(() => { this.enter(this.medina); Object.assign(this.medina.P, { x: 2.4, z: -20.2, yaw: 0, v: 0, gy: undefined }); this.medina.rig.yaw = 0; this.medina.follow(0); this.medina.free(); this.medina.money(); }); }
   async back() { await this.ui.fade(() => { this.enter(this.medina); this.medina.fromRiad(); }); }
   loop(t) { const ms = this.last ? t - this.last : 16; this.last = t; this.step(Math.min(ms / 1000, .06)); this.adapt(ms); }
   step(dt) { const m = this.mode; if (!m) return; m.update(dt); this.samen?.update(dt); this.r.info.reset(); m.render(this.r); this.ui.updateBubbles(dt, m.cam, this._v ||= new THREE.Vector3()); }
