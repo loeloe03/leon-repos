@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { dress } from './goods.js';
 import { Assets } from './assets.js';
-import { UI, Input, el, knop, ico } from './ui.js';
+import { UI, Input, Kantel, stand, el, knop, ico } from './ui.js';
 import { Sound } from './audio.js';
 import { Medina } from './medina.js';
 import { Nights } from './nights.js';
@@ -12,11 +12,11 @@ const q = new URLSearchParams(location.search.slice(1) || location.hash.slice(1)
 
 class App {
   constructor() {
-    const cv = this.cv = document.getElementById('c'); this.q = q; this.audio = new Sound(); this.ui = new UI(this.audio); this.input = new Input(cv, this.ui);
-    this.S = Object.assign({ dh: 850, bank: 2500, own: ['jas', 'sneakers'], wear: { top: 'jas', voet: 'sneakers', hoofd: null, bril: null }, done: {}, last: {}, fame: 0, night: 1, best: 0, snd: 1, stem: 1, kw: 'auto' }, store.get()); this.S.wear.top = 'jas';      // Marco begint altijd in zijn eigen beige jas
+    const cv = this.cv = document.getElementById('c'); this.q = q; this.audio = new Sound(); this.ui = new UI(this.audio); this.input = new Input(cv, this.ui); this.kantel = new Kantel(this.input); this.input.kijkt = () => this.mode && (this.mode === this.nights ? (this.nights.mode === 'spel' && !this.nights.g?.tab ? 1 : 0) : this.input.on ? -1 : 0);      // buiten draait de camera om Marco heen, in bed kijk je zelf
+    this.S = Object.assign({ dh: 850, bank: 2500, own: ['jas', 'sneakers'], wear: { top: 'jas', voet: 'sneakers', hoofd: null, bril: null }, done: {}, last: {}, fame: 0, night: 1, best: 0, snd: 1, stem: 1, kw: 'auto', stand: 'auto', kantel: 0 }, store.get()); this.S.wear.top = 'jas';      // Marco begint altijd in zijn eigen beige jas
     const r = this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     this.A = new Assets(); this.A.aniso = Math.min(8, r.capabilities.getMaxAnisotropy()); this.mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer:coarse)').matches;
-    const mem = navigator.deviceMemory || 8; this.level = this.S.kw === 'laag' ? 0 : this.S.kw === 'hoog' ? 2 : mem <= 3 ? 0 : 1; this.pr = 1; this.maxPR = Math.min(devicePixelRatio || 1, [1.25, 1.75, 2.5][this.level]); this.scale = 1; this.ft = 16; addEventListener('resize', () => this.size()); this.size();
+    const mem = navigator.deviceMemory || 8; if (window.MedinaApp?.stand && this.S.stand !== 'auto') stand(this.S.stand); if (this.S.kantel && Kantel.kan) { if (window.DeviceOrientationEvent.requestPermission) addEventListener('click', () => this.kantel.zet(1), { once: true }); else this.kantel.zet(1); } this.level = this.S.kw === 'laag' ? 0 : this.S.kw === 'hoog' ? 2 : mem <= 3 ? 0 : 1; this.pr = 1; this.maxPR = Math.min(devicePixelRatio || 1, [1.25, 1.75, 2.5][this.level]); this.scale = 1; this.ft = 16; addEventListener('resize', () => this.size()); this.size();
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ui.toast('De telefoon had even geen geheugen. Ik begin opnieuw…'); setTimeout(() => location.reload(), 1200); }); document.addEventListener('visibilitychange', () => { this.audio.pause(document.hidden); this.last = 0; });
   }
   save() { store.set(this.S); const w = JSON.stringify(this.S.wear); if (w !== this.w_) { this.w_ = w; this.samen?.ik(); } }

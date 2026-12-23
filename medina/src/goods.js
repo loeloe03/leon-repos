@@ -17,7 +17,7 @@ const HIDE = ['jacket', 'jeans', 'tee', 'djel', 'sneaker', 'babouche', 'arms', '
 
 // de bruine vlek van een paar centimeter op de rechtermouw van Marco's eigen jas
 function vlek(p) {
-  if (p._vlek) return p._vlek; const m = p.meshes.jacket, sk = m.skeleton, at = n => new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[sk.bones.indexOf(p.B[n])].clone().invert()), a = at('loarmR'), b = at('handR'), f = b.clone().sub(a).normalize(), o = new THREE.Vector3(Math.sign(a.x) * .85, .1, .75); o.addScaledVector(f, -o.dot(f)).normalize(); const c = a.lerp(b, .40).addScaledVector(o, .09), P = m.geometry.attributes.position, q = new THREE.Vector3(); let best = 9; const r = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i); const d = q.distanceToSquared(c); if (d < best) { best = d; r.copy(q); } } return p._vlek = new THREE.Vector4(r.x, r.y, r.z, .021);
+  if (p._vlek) return p._vlek; const m = p.meshes.jacket, sk = m.skeleton, at = n => new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[sk.bones.indexOf(p.B[n])].clone().invert()), a = at('uparmR'), b = at('loarmR'), f = b.clone().sub(a).normalize(), o = new THREE.Vector3(Math.sign(a.x) * .85, .1, .75); o.addScaledVector(f, -o.dot(f)).normalize(); const c = a.lerp(b, .62).addScaledVector(o, .09), P = m.geometry.attributes.position, q = new THREE.Vector3(); let best = 9; const r = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i); const d = q.distanceToSquared(c); if (d < best) { best = d; r.copy(q); } } return p._vlek = new THREE.Vector4(r.x, r.y, r.z, .021);
 }
 
 export function dress(p, w) {

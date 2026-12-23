@@ -31,6 +31,28 @@ export class UI {
 }
 
 // joystick links, rondkijken rechts, knijpen om te zoomen; toetsenbord en muis werken ook
+// De stand van de telefoon: dwars, rechtop of vanzelf. De app regelt dat zelf; een browser kan het alleen schermvullend.
+export const STAND = { auto: 'vanzelf', dwars: 'dwars', recht: 'rechtop' };
+export const kanVol = () => !!window.MedinaApp?.stand || !!document.documentElement.requestFullscreen;
+export async function stand(k) {
+  if (window.MedinaApp?.stand) { window.MedinaApp.stand(k); return true; } const o = screen.orientation;
+  if (k === 'auto') { try { o?.unlock?.(); } catch { } return true; }
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await o.lock(k === 'dwars' ? 'landscape' : 'portrait'); return true; } catch { return false; }
+}
+// Rondkijken door de telefoon te kantelen of te draaien. Alleen de beweging telt, dus elke houding is goed.
+export class Kantel {
+  constructor(input) { this.input = input; this.f = e => this.meet(e); this.aan = 0; }
+  static get kan() { return isSecureContext && 'DeviceOrientationEvent' in window && matchMedia('(pointer:coarse)').matches; }
+  async zet(v) {
+    removeEventListener('deviceorientation', this.f); this.oud = null; this.aan = 0; if (!v) return true;
+    const D = window.DeviceOrientationEvent; if (D?.requestPermission) { try { if (await D.requestPermission() !== 'granted') return false; } catch { return false; } } addEventListener('deviceorientation', this.f); this.aan = 1; return true;
+  }
+  // kijkrichting = de achterkant van de telefoon, in de wereld
+  meet(e) {
+    if (e.alpha === null || e.beta === null) return; const r = Math.PI / 180, a = e.alpha * r, b = e.beta * r, g = e.gamma * r, x = -(Math.cos(a) * Math.sin(g) + Math.sin(a) * Math.sin(b) * Math.cos(g)), y = -(Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.sin(b) * Math.cos(g)), z = -Math.cos(b) * Math.cos(g), o = this.oud, n = this.oud = { y: Math.atan2(y, x), p: Math.asin(Math.max(-1, Math.min(1, z))), v: Math.hypot(x, y) };
+    const s = o && this.input.kijkt?.(); if (!s) return; let dy = Math.atan2(Math.sin(n.y - o.y), Math.cos(n.y - o.y)) * Math.min(1, n.v * 1.6), dp = n.p - o.p; if (Math.abs(dy) > .5 || Math.abs(dp) > .5) return; const k = 1.35 * Math.min(innerWidth, innerHeight) / 2.6; this.input.look[0] += dy * k * s; this.input.look[1] += dp * k * 1.2 * s;
+  }
+}
 export class Input {
   constructor(cv, ui) {
     this.move = [0, 0]; this.look = [0, 0]; this.zoom = 0; this.keys = new Set(); this.on = false; this.pt = new Map(); this.dragT = 0; this.stick = ui.add(el('div', 'stok', '<i></i>')); this.nub = this.stick.firstChild; const R = 48;

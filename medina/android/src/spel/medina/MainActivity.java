@@ -39,6 +39,8 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() { long t = System.currentTimeMillis(); if (t - terug < 2500) finish(); else { terug = t; Toast.makeText(this, "Nog een keer om te stoppen", Toast.LENGTH_SHORT).show(); } }
 
     class Brug {
+        /** auto draait mee met de sensor, ook als automatisch draaien op de telefoon uit staat */
+        @JavascriptInterface public void stand(final String k) { runOnUiThread(new Runnable() { public void run() { setRequestedOrientation("dwars".equals(k) ? 6 : "recht".equals(k) ? 7 : 10); } }); }
         @JavascriptInterface public void hotspot() { runOnUiThread(new Runnable() { public void run() { String[][] k = {{"com.android.settings", "com.android.settings.TetherSettings"}, {"com.android.settings", "com.android.settings.Settings$TetherSettingsActivity"}}; for (String[] a : k) try { startActivity(new Intent().setClassName(a[0], a[1])); return; } catch (Exception e) { } try { startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)); } catch (Exception e) { } } }); }
         /** foto in de galerij zetten (Android 10 en nieuwer: geen toestemming nodig) */
         @JavascriptInterface public boolean foto(String b64) {
