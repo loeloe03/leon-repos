@@ -1,0 +1,16 @@
+// node tools/build.mjs <bouwmap> <npm-map> <uit.html> : bundelt code, modellen en plaatjes tot een los HTML-bestand
+import fs from 'fs'; import path from 'path'; import zlib from 'zlib'; import { createRequire } from 'module'; import { fileURLToPath } from 'url';
+const [B, NPM, OUT] = process.argv.slice(2), here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, '../src'), esbuild = createRequire(path.join(NPM, 'x.js'))('esbuild');
+const dir = (d, as) => fs.existsSync(path.join(B, d)) ? fs.readdirSync(path.join(B, d)).filter(f => /\.(bin|webp)$/.test(f)).map(f => [as + '/' + f, path.join(B, d, f)]) : [];
+const PAK = { wereld: [...dir(fs.existsSync(path.join(B, 'world_new/pack.bin')) ? 'world_new' : 'world_hq', 'medina'), ...dir('tex', 'tex')], marco: dir('chars/marco', 'marco'), volk: ['hassan', 'omar', 'fatima'].flatMap(n => dir('chars/' + n, n)), riad: [...dir(fs.existsSync(path.join(B, 'riad_hq/pack.bin')) ? 'riad_hq' : 'riad', 'riad'), ...dir('chars/hendrik', 'hendrik')] };
+const cache = path.join(B, 'pak'); fs.mkdirSync(cache, { recursive: true });
+const pak = (id, files) => {
+  const key = files.map(([n, f]) => n + fs.statSync(f).mtimeMs + fs.statSync(f).size).join(), kf = path.join(cache, id + '.key'), of = path.join(cache, id + '.b64'); if (fs.existsSync(kf) && fs.readFileSync(kf, 'utf8') === key) return JSON.parse(fs.readFileSync(of, 'utf8'));
+  let o = 0; const h = {}, parts = []; for (const [n, f] of files) { const d = fs.readFileSync(f); h[n] = [o, d.length]; const p = Buffer.alloc((4 - d.length % 4) % 4); parts.push(d, p); o += d.length + p.length; } let j = Buffer.from(JSON.stringify(h)); j = Buffer.concat([j, Buffer.alloc((4 - j.length % 4) % 4, 32)]); const l = Buffer.alloc(4); l.writeUInt32LE(j.length);
+  const raw = Buffer.concat([l, j, ...parts]), z = zlib.gzipSync(raw, { level: 9 }), r = { size: raw.length, b: z.toString('base64') }; fs.writeFileSync(of, JSON.stringify(r)); fs.writeFileSync(kf, key); return r;
+};
+const js = (await esbuild.build({ entryPoints: [path.join(src, 'main.js')], bundle: true, minify: !process.env.DEBUG, format: 'iife', target: 'es2022', write: false, legalComments: 'none', alias: { three: path.join(NPM, 'node_modules/three'), 'qrcode-generator': path.join(NPM, 'node_modules/qrcode-generator/dist/qrcode.mjs') }, logLevel: 'warning' })).outputFiles[0].text.replaceAll('</script', '<\\/script');
+const font = f => fs.readFileSync(path.join(NPM, 'node_modules/@fontsource/reem-kufi/files', f)).toString('base64');
+const css = fs.readFileSync(path.join(src, 'ui.css'), 'utf8').replace(/FONT\(([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${font(f)}) format("woff2")`), html = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
+let blocks = ''; for (const [id, files] of Object.entries(PAK)) { if (!files.length) { console.log('let op: leeg pakket', id); continue; } const p = pak(id, files); blocks += `<script type="text/plain" id="pak-${id}" data-size="${p.size}">${p.b}</script>\n`; console.log(id.padEnd(7), (p.size / 1e6).toFixed(1), 'MB ->', (p.b.length / 1e6).toFixed(1), 'MB'); }
+fs.writeFileSync(OUT, html.replace('/*CSS*/', () => css).replace('<!--PAK-->', () => blocks).replace('/*JS*/', () => js)); console.log(OUT, (fs.statSync(OUT).size / 1e6).toFixed(1), 'MB');

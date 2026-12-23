@@ -1,0 +1,8 @@
+__pycache__/
+*.apk
+medina.html
+# echte gezichten horen niet in een openbare repo
+tools/*_face.json
+tools/*_snap.json
+tools/hendrik.py
+tools/fitface.py
