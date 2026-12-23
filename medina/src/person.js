@@ -5,7 +5,7 @@ import { skinMat, dyeMat, poreScale } from './looks.js';
 import { growHair, strandMat, strandDepth, hairLod } from './hair.js';
 import { relight, lightUniforms } from './light.js';
 
-const D = Math.PI / 180, RIGID = new Set(['eyes', 'teethU', 'fez', 'turban', 'glasses', 'cap', 'nightcap']);
+const D = Math.PI / 180, RIGID = new Set(['eyes', 'teethU', 'fez', 'turban', 'kapje', 'strohoed', 'glasses', 'cap', 'nightcap']);
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
 // gelijkmatige periodieke kromme door steunpunten (fase, graden)
 const curve = pts => { const n = pts.length; return p => { p -= Math.floor(p); let i = n - 1; while (i >= 0 && pts[i][0] > p) i--; const a = pts[(i + n) % n], b = pts[(i + 1) % n], z = pts[(i - 1 + n) % n], c = pts[(i + 2) % n]; const ax = i < 0 ? a[0] - 1 : a[0], bx = i + 1 >= n ? b[0] + 1 : b[0]; const t = (p - ax) / (bx - ax), d = bx - ax; const zx = z[0] > ax ? z[0] - 1 : z[0], cx = c[0] < bx ? c[0] + 1 : c[0]; const m0 = (b[1] - z[1]) / (bx - zx) * d, m1 = (c[1] - a[1]) / (cx - ax) * d, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * a[1] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * b[1] + (t3 - t2) * m1; }; };

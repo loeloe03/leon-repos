@@ -6,3 +6,6 @@ tools/*_face.json
 tools/*_snap.json
 tools/hendrik.py
 tools/fitface.py
+tools/leon.py
+tools/justin.py
+*.p12

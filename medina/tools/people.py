@@ -105,6 +105,50 @@ def jacket_paint(P, hemy):
     return col, hgt
 
 
+def puffer_paint(P, hemy):
+    """gewatteerde jas: horizontale banen met rimpels langs de stiksels, open rits, opstaande kraag."""
+    arm, La, Lu, s0, u = armfn(P); j = P.jr(); nk = j[B['neck']]; per = .050
+    def pr(q):
+        kr = q[:, 3] > .5; x, y, z = q[:, 0], q[:, 1], q[:, 2]; t, ang, ta, rd, ia = arm(q); ia &= ~kr; k = np.where(ia, np.where(t > 0, t, t), y-hemy)/per; e = np.abs(k-np.round(k))*per; r = np.where(z > 0, np.abs(x)-(.052+.045*np.clip((nk[1]-y)/.55, 0, 1)), 1); r = np.where(kr, np.minimum(q[:, 0], 1-q[:, 0])*.5, np.where(ia, 1, r)); return kr, x, y, z, t, ang, ia, e, r
+    def col(p, n, q):
+        kr, x, y, z, t, ang, ia, e, r = pr(q); st = np.where(kr, 0, smooth(.0030, .0010, e)); rim = np.exp(-(e/.008)**2)*(.5+.5*vnoise(p*[1, .25, 1], 150, 3))*~kr; R = .80*(1+.03*fbm(p, 14, 4, 2)+.012*vnoise(p, 330, 5))*(1-.30*st)*(1-.10*rim); zp = smooth(.0100, .0085, r); knop = kr & (np.hypot((q[:, 0]-.035)*.5, (q[:, 1]-.5)*.046) < .0055); return np.stack([R, np.maximum(zp, 0)*(1-knop), knop*1.+smooth(.0022, .0014, r)*rib(np.where(kr, q[:, 1]*.046, y), .0042)*.5], 1).clip(0, 1)
+    def hgt(p, q):
+        kr, x, y, z, t, ang, ia, e, r = pr(q); b = np.where(kr, .3, np.sqrt(np.clip(e/(per/2), 0, 1))); w = np.exp(-(e/.011)**2)*~kr; pl = vnoise(np.c_[np.where(ia, ang*.055, np.arctan2(x, z)*.17)*150, np.round(y*20)*3.1, 0*x], 1., 6); return .0068*b*smooth(.009, .02, r)+.0011*pl*w+.0005*fbm(p, 45, 3, 9)-.0010*smooth(.011, .009, r)+.0010*smooth(.0024, .0014, r)
+    return col, hgt
+
+
+def polo_paint(P):
+    j = P.jr(); nk = j[B['neck']]
+    def col(p, n, q):
+        kr = q[:, 3] > .5; x, y = q[:, 0], q[:, 1]; d = nk[1]+.01-y; pat = ~kr & (np.abs(x-.004) < .017) & (d < .15); s = np.maximum(line(np.abs(x-.004)-.017, .0016)*(d < .15), line(d-.15, .0016)*(np.abs(x-.004) < .017))*~kr; kn = ~kr & (np.minimum.reduce([np.hypot(x-.004, d-a) for a in (.062, .098, .134)]) < .0058); R = .82*(1+.02*vnoise(p, 340, 4)+.03*fbm(p, 12, 4, 3))*(1-.4*s)*(1-.25*(kr*smooth(.93, .97, q[:, 1]))); return np.stack([R, pat*.6, kn*1.], 1)
+    def hgt(p, q): kr = q[:, 3] > .5; x, y = q[:, 0], q[:, 1]; d = nk[1]+.01-y; pat = ~kr & (np.abs(x-.004) < .017) & (d < .15); return .0007*pat+.00035*rib(p[:, 1]+p[:, 0], .0024)*.4+.0003*fbm(p, 50, 3, 7)
+    return col, hgt
+
+
+def _woord(t, g=64):
+    from PIL import ImageDraw, ImageFont
+    f = next((f for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',) if os.path.exists(f)), None); f = ImageFont.truetype(f, g) if f else ImageFont.load_default(); w = int(ImageDraw.Draw(Image.new('L', (9, 9))).textlength(t, font=f))+8; im = Image.new('L', (w, int(g*1.3)), 0); ImageDraw.Draw(im).text((4, 2), t, 255, font=f); return np.asarray(im)/255.
+
+
+def hoodie_paint(P, hemy):
+    """dikke witte hoodie: geribde boorden, buidelzak, klein woordmerk en een knoopfiguur op de borst."""
+    arm, La, Lu, s0, u = armfn(P); j = P.jr(); nk = j[B['neck']]; W = _woord('MEDINA'); yb = s0[1]-.10
+    def pr(q):
+        hd = q[:, 3] > .5; x, y, z = q[:, 0], q[:, 1], q[:, 2]; t, ang, ta, rd, ia = arm(q); ia &= ~hd; bo = ~ia & ~hd; ribz = (bo & (y < hemy+.052)) | (ia & (t > La-.052)); ax, h_ = np.abs(x), y-hemy-.055; zak = np.maximum(np.abs(h_-.095)-.095, ax-np.interp(h_, [0, .06, .19], [.150, .150, .085])); return hd, x, y, z, t, ang, ia, bo, ribz, np.where(bo & (z > 0), zak, 1)
+    def merk(x, y):
+        u, v = (-x-.055)/.052, (yb-y)/.0145; i, k = (v*W.shape[0]).astype(int), ((u+.06*(1-v))*W.shape[1]).astype(int); m = (i >= 0) & (i < W.shape[0]) & (k >= 0) & (k < W.shape[1]); o = np.zeros(len(x)); o[m] = W[i[m], k[m]]; c = np.array([.092, yb-.012]); a, b = x-c[0], y-c[1]
+        for dx, dy in ((0, .021), (0, -.021), (.021, 0), (-.021, 0)):
+            for ex, ey in ((0, .0062), (0, -.0062), (.0062, 0), (-.0062, 0)): o = np.maximum(o, smooth(.0014, .0007, np.abs(np.hypot(a-dx-ex, b-dy-ey)-.0062)))
+        return o
+    def seam(q):
+        hd, x, y, z, t, ang, ia, bo, ribz, zak = pr(q); s = np.maximum(line(zak, .0020), line(zak+.007, .0013)*.6*(y < hemy+.235)); s = np.maximum(s, line(y-hemy-.053, .0022)*bo); s = np.maximum(s, line(t-La+.053, .0022)*ia); s = np.maximum(s, line(np.abs(x)-(s0[0]+.030-.30*np.clip(s0[1]-y, 0, .1)), .0024)*(~hd & (y > s0[1]-.14))); return np.maximum(s, hd*line(q[:, 1]-.95, .010)*.8)
+    def col(p, n, q):
+        hd, x, y, z, t, ang, ia, bo, ribz, zak = pr(q); rb = rib(np.where(ia, ang*.032, np.arctan2(x, z)*.17), .0055); R = .84*(1+.022*fbm(p, 12, 4, 2)+.015*vnoise(p, 330, 5))*(1-.28*seam(q)); R = np.where(ribz, .82*(1-.18*(1-rb)), R); return np.stack([R, merk(x, y)*(bo & (z > 0)), 0*R], 1)
+    def hgt(p, q):
+        hd, x, y, z, t, ang, ia, bo, ribz, zak = pr(q); return -.0012*seam(q)+.0011*ribz*rib(np.where(ia, ang*.032, np.arctan2(x, z)*.17), .0055)+.0016*smooth(.002, -.002, zak)+.00006*vnoise(p, 300, 5)+.0004*fbm(p, 55, 3, 9)
+    return col, hgt
+
+
 def jeans_paint(P):
     j = P.jr(); hip, th, kn, an = j[B['hips']], j[B['thighL']], j[B['shinL']], j[B['footL']]; top = hip[1]+.085
     def pr(q):

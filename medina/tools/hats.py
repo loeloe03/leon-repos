@@ -89,3 +89,33 @@ def nightcap(P, h):
     band = [c+n*y+(np.sin(t)*r0*k)[:, None]*x+(np.cos(t)*r0*k)[:, None]*z for y, k in ((.018, .94), (-.004, .96), (-.006, 1.03), (.0, 1.075), (.022, 1.075), (.026, 1.02))]; nb = len(band); V = np.concatenate(band+V); nl = len(V)//56; i = np.arange(nl*56).reshape(nl, 56); jn = np.roll(i, -1, 1); F = np.stack([i[:-1], jn[:-1], jn[1:], i[1:]], -1).reshape(-1, 4)
     l = np.repeat(np.arange(nl), 56); C1 = np.where((l < nb)[:, None], PP.lin('#efe9dc'), np.where(((l-nb)//3 % 2 == 0)[:, None], PP.lin('#29466f'), PP.lin('#e8e2d4'))); e = C[-1]+T[-1]*.012; u, w = np.meshgrid(np.linspace(0, np.pi, 9), np.linspace(0, 2*np.pi, 14, endpoint=False), indexing='ij'); rr = .021*(1+.10*np.sin(w*7+u*9)); PB = e+np.stack([np.sin(u)*np.cos(w)*rr, np.cos(u)*rr, np.sin(u)*np.sin(w)*rr], -1).reshape(-1, 3); q = np.arange(9*14).reshape(9, 14); qj = np.roll(q, -1, 1); PF = np.stack([q[:-1], qj[:-1], qj[1:], q[1:]], -1).reshape(-1, 4)
     N = np.concatenate([H.normals(V, F), (PB-e)/.021]); return ('nightcap', np.concatenate([V, PB]), np.concatenate([F, PF+len(V)]), N), dict(color=np.concatenate([C1, np.tile(PP.lin('#f1ecdf'), (len(PB), 1))]), mat='felt'), np.r_[n, c@n+.004]
+
+
+def strohoed(P, h):
+    """gevlochten strohoed met lint."""
+    s = Skull(P, h); n = tilt(6); c = np.array([0, s.top-.060, s.c[2]-.002]); x, z, t, r0 = s.ring(c, n, 96); r0 = r0+.009; bol = [(.004, .96, 0), (.0, 1.0, 0), (.03, 1.0, 0), (.055, .975, 0), (.074, .90, 0), (.084, .72, 0), (.082, .45, 0), (.079, .2, 0), (.078, .01, 0)]; rand = [(.004, .96, 0), (-.001, 1.0, .0), (-.004, 1.0, .02), (-.009, 1.0, .045), (-.011, 1.0, .070), (-.006, 1.0, .086), (-.0025, 1.0, .087), (-.0075, 1.0, .070), (-.0055, 1.0, .045), (-.0005, 1.0, .02), (.003, 1.004, .0)]
+    V, F, C, o = [], [], [], 0
+    for prof, w in ((bol, 0), (rand, 1)):
+        q = np.array([c+n*(y+w*e*(.10*np.cos(2*t)))[..., None]+(np.sin(t)*(r0*k+e))[:, None]*x+(np.cos(t)*(r0*k+e))[:, None]*z for y, k, e in prof]); m = len(prof); i = np.arange(m*96).reshape(m, 96)+o; j = np.roll(i, -1, 1); V.append(q.reshape(-1, 3)); F.append(np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4)); o += m*96
+        hh = ((q.reshape(-1, 3)-c)@n); lint = (w == 0) & (hh < .024); tt = np.tile(t, m); vl = 1+.10*np.sin(tt*96/2)*np.sign(np.sin(hh*900+np.repeat(np.arange(m), 96)*2.2)); C.append(np.where(np.asarray(lint)[:, None] if w == 0 else np.zeros((m*96, 1), bool), PP.lin('#2a2f3a'), PP.lin('#d9bd84')*vl[:, None]))
+    V, F = np.concatenate(V), np.concatenate(F); return ('strohoed', V, F, H.normals(V, F)), dict(color=np.clip(np.concatenate(C), 0, 1), mat='felt'), np.r_[n, c@n+.003]
+
+
+def sjaal(P, h, kleding):
+    """omslagdoek: twee losse slagen om de hals en twee einden over de borst; valt over jas, shirt en djellaba."""
+    j = P.J; nk = j[B['neck']]; bv, bn = P.V[:13380], H.normals(P.V, P.bF)[:13380]; t = np.linspace(-np.pi, np.pi, 120, endpoint=False); q = bv[np.abs(bv[:, 1]-nk[1]-.045) < .012]; q = q[(np.hypot(q[:, 0], q[:, 2]-nk[2]) < .11)]; cz = (q[:, 2].min()+q[:, 2].max())/2; a, r = np.arctan2(q[:, 0], q[:, 2]-cz), np.hypot(q[:, 0], q[:, 2]-cz)
+    R = np.array([np.max(r[np.abs(np.angle(np.exp(1j*(a-k)))) < .22], initial=.055) for k in t]); R = ndi.gaussian_filter1d(R, 5, mode='wrap'); lo, hi = np.array([-.20, nk[1]-.12, cz-.18]), np.array([.20, nk[1]+.16, cz+.21]); st = .0042; n = np.ceil((hi-lo)/st).astype(int); g = np.stack(np.meshgrid(*[lo[i]+st*np.arange(n[i]) for i in range(3)], indexing='ij'), -1).reshape(-1, 3); f = np.full(len(g), .2)
+    for dy, dr, til, rad, ph in ((.012, .030, .030, .027, .0), (.044, .024, .020, .024, .9), (-.012, .040, .040, .022, -.8)):
+        rr = R+dr+.008*np.cos(t*3+ph); y = nk[1]+.028+dy-til*np.cos(t-.12*ph)-.012*np.cos(t)**2; C = np.stack([np.sin(t)*rr, y, cz+np.cos(t)*rr*1.04], 1); d, i = cKDTree(C).query(g, distance_upper_bound=.08); ok = np.isfinite(d); dv = np.full(len(g), .2); p = g[ok]-C[i[ok]]; e = np.stack([np.sin(t), 0*t, np.cos(t)], 1)[i[ok]]; u = (p*e).sum(1); b = p-u[:, None]*e; dv[ok] = (np.sqrt((u/.66)**2+(b*b).sum(1))-rad)*.75; f = np.where(np.minimum(f, dv) < .19, -.005*np.log(np.exp(-f/.005)+np.exp(-dv/.005)), .2)
+    V, F, _, _ = measure.marching_cubes(ndi.gaussian_filter(f.reshape(n), .7), 0, spacing=(st,)*3); V = G.relax(V+lo, F, 3); F = F if (G.trinormals(V, F)*(V-[0, nk[1], cz])).sum(1).mean() > 0 else F[:, ::-1]
+    # einden: volgen de voorkant van de dikste kleding eronder
+    K = np.concatenate([k[:, :3] for k in kleding]+[bv]); pcs = [(V, F, np.c_[V, 0*V[:, 0]])]
+    for sx, L, wd in ((-.040, .36, .050), (.046, .29, .046)):
+        nu, nv = 25, 60; u, v = np.meshgrid(np.linspace(-1, 1, nu), np.linspace(0, 1, nv)); y = nk[1]+.012-L*v; w = wd*(.62+.38*smooth(0, .35, v)); x = sx*(1+.25*v)+u*w; near = lambda X, Y: np.array([K[(np.abs(K[:, 0]-xx) < .016) & (np.abs(K[:, 1]-yy) < .016)][:, 2].max(initial=cz+.05) for xx, yy in zip(X.ravel(), Y.ravel())]).reshape(X.shape); z = ndi.gaussian_filter(near(x, y), (3, 2), mode='nearest'); z = z+.011+.022*smooth(.16, 0, v)+.0045*np.sin(u*7+sx*40)*(1-.4*v)+.004*(sx > 0)
+        E = np.stack([x, y, z], -1).reshape(-1, 3); i = np.arange(nu*nv).reshape(nv, nu); q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4); T = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); T = T if G.trinormals(E, T)[:, 2].mean() > 0 else T[:, ::-1]; pcs.append((E, T, np.c_[(u*wd).ravel(), (L*(1-v)).ravel(), 0*u.ravel(), 1+0*u.ravel()]))
+    out = []
+    for V, F, Q in pcs: W = G.smooth_weights(G.transfer(V, bv, P.W[:13380], 8), F, 14); out.append((V, F, W, Q))
+    def co(q): e = q[:, 3] > .5; a = np.arctan2(q[:, 0], q[:, 2]-cz); s = q[:, 1]+.030*np.cos(a)-nk[1]; return e, np.where(e, q[:, 0], s*1.3), np.where(e, q[:, 1], a*.11)
+    def fold(p, q): e, u, v = co(q); return np.where(e, vnoise(np.c_[u*70, v*7, 0*u], 1., 3), vnoise(np.c_[v*10, u*95, 0*u], 1., 3)+.6*vnoise(np.c_[v*16, u*190, 0*u], 1., 4))
+    def col(p, n_, q): e, u, v = co(q); ruit = (((u+5) % .026 < .013) ^ ((v+5) % .026 < .013)); fr = e & (v < .030) & ((u+5) % .007 < .0022); return np.stack([.80*(1+.09*fold(p, q)+.03*vnoise(p, 300, 5))*(1-.55*fr), ruit*1., (e & (np.abs(v-.045) < .006) | e & (np.abs(v-.062) < .003))*1.], 1)
+    hgt = lambda p, q: .0016*fold(p, q)+.00010*vnoise(p, 300, 6); a, kw = PP.garment(P, 'sjaal', out, 4200, 512, (col, hgt), 'sjaal', [(P.V, P.bF)], q=85); return a, kw

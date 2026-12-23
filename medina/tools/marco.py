@@ -91,7 +91,7 @@ def build_head(base, v, W, out, S=STYLE):
         if q in S: setattr(h, k, S[q])
     h.skin(S['skin'], tint=S['tint'], sat=S['sat'], beard=beard, beardcol=S['beardcol'], beardamt=S['beardamt'],
            hair=HAIRLINE, haircol=S['scalp'], flush=S['flush'], wrinkles=S['wrinkles'], brow=S['brow'], lip=S['lip'], darkeye=S.get('darkeye', .25), oren=S.get('oren', 0.))
-    base._mouth, base._hs, base._iris = h.mouth, S['hs'], S['iris']
+    base._mouth, base._hs, base._iris, base._tand = h.mouth, S['hs'], S['iris'], S.get('tand', 1)
     def H_up(p, n): t = np.stack([-.35-.2*p[:, 0], .9+0*p[:, 0], -.6+0*p[:, 0]], 1); t -= n*(t*n).sum(1, keepdims=True); return t/np.linalg.norm(t, axis=1, keepdims=True)
     # losse haartjes schilderen: baard, wenkbrauwen, opgeschoren zijkanten
     bm = lambda p: h.beardmask(p, **beard)
@@ -190,8 +190,8 @@ def extras(base, v, h, P, tf, out, mor):
         k, vi, ti = HD.weld_uv(p['fv'], p['ft'])
         P.mesh(n, tf(pv[vi]), k, N[vi], uv=p['vt'][ti], color=eyeshade(base, pv[vi]), mat=mat); W[n] = H.proxy_weights(p, base.W)[vi]
     # gebit: bovenkaak vast, onderkaak beweegt mee met de open mond
-    D = morph_deltas(base); mv = h.mouth; hw = .74*getattr(base, '_hs', HEADSCALE)
-    lf = hasattr(h, 'smilefit'); up = HD.teeth(np.array([0, mv[1]+(-.009 if lf else -.046), mv[2]-(.085 if lf else .070)]), hw*(1.06 if lf else 1), .30 if lf else .28, h=.160 if lf else .125, arc=.090 if lf else .055); lo = HD.teeth(np.array([0, mv[1]-.066, mv[2]-.110]), hw*.9, .30, h=.085, lower=True)
+    D = morph_deltas(base); mv = h.mouth; hw = .74*getattr(base, '_hs', HEADSCALE)*getattr(base, '_tand', 1)
+    lf = hasattr(h, 'smilefit'); up = HD.teeth(np.array([0, mv[1]+(-.009 if lf else -.046), mv[2]-(.085 if lf else .070)]), hw*(1.06 if lf else 1), .30 if lf else .28, h=.160*getattr(base, '_tand', 1) if lf else .125, arc=.090 if lf else .055); lo = HD.teeth(np.array([0, mv[1]-.066, mv[2]-.110]), hw*.9, .30, h=.085, lower=True)
     jaw = base.target(E+'mouth-open')[base.rig['joints']['jaw____tail'][0]]
     P.mesh('teethU', tf(up['v']), up['f'], up['n'], color=up['c'], mat='plain')
     P.mesh('teethL', tf(lo['v']), lo['f'], lo['n'], color=lo['c'], mat='plain', morphs={k: np.repeat((jaw*{'open': 1, 'smile': .16}.get(k, 0))[None], len(lo['v']), 0)/10 for k in D})

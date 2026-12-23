@@ -13,7 +13,7 @@ const KIND = {
   glaze: { r: .2, env: 1 }, leather: { r: .5, env: .5 }, glass: { r: .07, env: 1.3 }, glow: { glow: 1, r: .5 }, screen: { glow: .25, r: .4 }, shade: { glow: .35, r: .8 }, deken: { map: 'rugs', r: .98, breath: 1, side: 2 }, laken: { nor: 'cloth_n', r: .98, ns: .5, breath: 1, side: 2 }, sign: { map: 'signs', r: .8 }, bark: { r: .95, nor: 'rough_n', ns: 1.3 }, marble: { r: .28, env: .7 }, water: { r: .04, env: 1.4, water: 1 }, mirror: { r: .03, metal: 1, env: 1.5 },
 };
 
-export function worldMat(name, mode, tex, env, night = false, own = false) {
+export function worldMat(name, mode, tex, env, night = false, own = false, hemi = 0) {
   const d = KIND[name] || KIND.plain, m = new THREE.MeshStandardMaterial({ roughness: d.r, metalness: d.metal || 0, vertexColors: true, side: d.side ? THREE.DoubleSide : THREE.FrontSide });
   if (d.map) m.map = tex(d.map); if (d.nor) { m.normalMap = tex(d.nor, 0); m.normalScale.setScalar(d.ns ?? 1); } if (d.env && env) { m.envMap = env; m.envMapIntensity = d.env; }
   if (d.alpha) { m.alphaTest = .42; m.alphaToCoverage = true; }
@@ -26,7 +26,7 @@ export function worldMat(name, mode, tex, env, night = false, own = false) {
       .replace('#include <color_fragment>', (d.chip ? 'float chp = smoothstep( .05, .17, diffuseColor.r - diffuseColor.b ); vec3 raw = diffuseColor.rgb; ' : '') + 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;' + (d.chip ? ' diffuseColor.rgb = mix( diffuseColor.rgb, raw * vec3( .98, .93, .84 ), chp * .8 );' : '') + (d.gain ? ` diffuseColor.rgb *= ${d.gain.toFixed(2)};` : '') + (d.vary ? ' { vec3 q = texture2D( map, vMapUv * .173 + vec2( .31, .17 ) ).rgb; diffuseColor.rgb *= .55 + .75 * dot( q, vec3( .4 ) ) / ' + ({ cobble: '.32', plaster: '.92', rough: '.66' })[name] + ' * .62; }' : ''))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (d.water ? '\n { vec2 p = vW.xz * 7.; vec2 g = vec2( cos( p.x + p.y * .7 + uTime * 2.3 ) + .6 * cos( p.x * 2.3 - p.y * 1.9 + uTime * 3.7 ), cos( p.y * 1.3 - p.x * .5 + uTime * 1.9 ) + .6 * sin( p.y * 2.7 + p.x * 1.4 - uTime * 3.1 ) ) * .05; normal = normalize( ( viewMatrix * vec4( normalize( vec3( g.x, 1., g.y ) ), 0. ) ).xyz ); }' : ''))
       .replace('#include <lights_fragment_begin>', `
-        ${bk ? k ? 'vec4 l1 = texture2D( tLM, vLm ), l2 = texture2D( tSV, vLm ); vec3 lmE = l1.rgb * l1.rgb * ' + LK.toFixed(1) + '; float sv = l2.r; vec3 lampE = l2.rgb;' : 'vec3 lmE = vL.rgb * vL.rgb * ' + LK.toFixed(1) + '; float sv = vL.a; vec3 lampE = ' + (night ? 'vM' : 'vec3( 0. )') + ';' : 'vec3 lmE = vec3( 1.2 ), lampE = vec3( 0. ); float sv = 1.;'}
+        ${bk ? k ? 'vec4 l1 = texture2D( tLM, vLm ), l2 = texture2D( tSV, vLm ); vec3 lmE = l1.rgb * l1.rgb * ' + LK.toFixed(1) + '; float sv = l2.r; vec3 lampE = l2.rgb;' : 'vec3 lmE = vL.rgb * vL.rgb * ' + LK.toFixed(1) + '; float sv = vL.a; vec3 lampE = ' + (night ? 'vM' : 'vec3( 0. )') + ';' : `vec3 lmE = ${hemi ? 'mix( vec3( 1.45, .82, .42 ), vec3( 1.15, 1.5, 2.3 ), inverseTransformDirection( normal, viewMatrix ).y * .5 + .5 )' : 'vec3( 1.2 )'}, lampE = vec3( 0. ); float sv = 1.;`}
         lmE *= uAmb; sv *= uSunV;
         #include <lights_fragment_begin>
         ${night ? `vec3 kE[4]; kE[0] = lampE.r * lampE.r * uLamp[0]; kE[1] = lampE.g * lampE.g * uLamp[1]; kE[2] = lampE.b * lampE.b * uLamp[2]; kE[3] = lmE * uNK;
@@ -41,13 +41,13 @@ export function worldMat(name, mode, tex, env, night = false, own = false) {
     // omgevingslicht komt uit de lichtkaart, de env-map geeft alleen spiegeling
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', strip(THREE.ShaderChunk.lights_fragment_maps));
   };
-  m.customProgramCacheKey = () => 'w' + name + mode + (night ? 'N' : ''); return m;
+  m.customProgramCacheKey = () => 'w' + name + mode + (night ? 'N' : '') + (hemi ? 'H' : ''); return m;
 }
 
 export function buildWorld(ab, tex, env, o = {}) {
   const pk = parsePack(ab), root = new THREE.Group(), parts = {}, mats = {};
   for (const [n, g] of Object.entries(pk.geos)) {
-    const [ch, mt, md] = n.split('|'), mode = o.unlit ? 'n' : g.attributes.aL ? 'v' : g.attributes.uv1 ? 'k' : 'n', own = o.own?.includes(ch) && (mt === 'glow' || mt === 'shade') ? ch : '', m = mats[mt + mode + own] ||= worldMat(mt, mode, tex, env, o.night, !!own), me = new THREE.Mesh(g, m); me.name = n; me.receiveShadow = true; me.castShadow = !!o.cast; me.matrixAutoUpdate = false; (parts[ch] ||= new THREE.Group()).add(me); if (!parts[ch].parent) { parts[ch].name = ch; root.add(parts[ch]); }
+    const [ch, mt, md] = n.split('|'), mode = o.unlit ? 'n' : g.attributes.aL ? 'v' : g.attributes.uv1 ? 'k' : 'n', own = o.own?.includes(ch) && (mt === 'glow' || mt === 'shade') ? ch : '', m = mats[mt + mode + own] ||= worldMat(mt, mode, tex, env, o.night, !!own, o.hemi), me = new THREE.Mesh(g, m); me.name = n; me.receiveShadow = true; me.castShadow = !!o.cast; me.matrixAutoUpdate = false; (parts[ch] ||= new THREE.Group()).add(me); if (!parts[ch].parent) { parts[ch].name = ch; root.add(parts[ch]); }
   }
   return { root, parts, mats, data: pk.data };
 }
@@ -73,7 +73,7 @@ export function skyDome(sun, night = 0) {
   const o = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), m); o.scale.setScalar(200); o.frustumCulled = false; o.renderOrder = -10; return o;
 }
 
-export function ocean(sun) {
+export function ocean(sun, dz = 0) {
   const m = new THREE.ShaderMaterial({ uniforms: { uTime: G.uTime, sun: { value: sun.clone().normalize() } }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1. ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1. ); }',
     fragmentShader: NOISE + `uniform float uTime; uniform vec3 sun; varying vec3 w;
     vec2 wv( vec2 p ) { float t = uTime; vec2 g = vec2( 0. ); float a = .20, f = .55; for ( int i = 0; i < 6; i ++ ) { float an = float( i ) * 2.4 + .6; vec2 d = vec2( cos( an ) * .55, -1. ); d = normalize( d ); float ph = dot( d, p ) * f + t * ( .9 + f * .35 ) + n2( p * f * .4 ) * 3.; g += d * cos( ph ) * a; f *= 1.72; a *= .80; } return g; }
@@ -87,5 +87,6 @@ export function ocean(sun) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
-  const g = new THREE.PlaneGeometry(600, 300, 1, 1); g.rotateX(-Math.PI / 2); const o = new THREE.Mesh(g, m); o.position.set(0, -1.35, 25.4 + 150); return o;
+  if (dz) m.fragmentShader = m.fragmentShader.replace(/w\.z(?! -)/g, `( w.z - ${dz.toFixed(1)} )`).replace('w.z - 26.4', `w.z - ${(26.4 + dz).toFixed(1)}`);
+  const g = new THREE.PlaneGeometry(dz ? 2400 : 600, dz ? 900 : 300, 1, 1); g.rotateX(-Math.PI / 2); const o = new THREE.Mesh(g, m); o.position.set(0, dz ? -.3 : -1.35, 25.4 + dz + (dz ? 450 : 150)); return o;
 }

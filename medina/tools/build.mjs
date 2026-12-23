@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import zlib from 'zlib'; import { createRequire } from 'module'; import { fileURLToPath } from 'url';
 const [B, NPM, OUT] = process.argv.slice(2), here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, '../src'), esbuild = createRequire(path.join(NPM, 'x.js'))('esbuild');
 const dir = (d, as) => fs.existsSync(path.join(B, d)) ? fs.readdirSync(path.join(B, d)).filter(f => /\.(bin|webp)$/.test(f)).map(f => [as + '/' + f, path.join(B, d, f)]) : [];
-const PAK = { wereld: [...dir(fs.existsSync(path.join(B, 'world_new/pack.bin')) ? 'world_new' : 'world_hq', 'medina'), ...dir('tex', 'tex')], marco: dir('chars/marco', 'marco'), volk: ['hassan', 'omar', 'fatima'].flatMap(n => dir('chars/' + n, n)), riad: [...dir(fs.existsSync(path.join(B, 'riad_hq/pack.bin')) ? 'riad_hq' : 'riad', 'riad'), ...dir('chars/hendrik', 'hendrik')] };
+const PAK = { wereld: [...dir(fs.existsSync(path.join(B, 'world_new/pack.bin')) ? 'world_new' : 'world_hq', 'medina'), ...dir('tex', 'tex')], marco: dir('chars/marco', 'marco'), leon: dir('chars/leon', 'leon'), justin: dir('chars/justin', 'justin'), volk: ['hassan', 'omar', 'fatima'].flatMap(n => dir('chars/' + n, n)), riad: [...dir(fs.existsSync(path.join(B, 'riad_hq/pack.bin')) ? 'riad_hq' : 'riad', 'riad'), ...dir('chars/hendrik', 'hendrik')] };
 const cache = path.join(B, 'pak'); fs.mkdirSync(cache, { recursive: true });
 const pak = (id, files) => {
   const key = files.map(([n, f]) => n + fs.statSync(f).mtimeMs + fs.statSync(f).size).join(), kf = path.join(cache, id + '.key'), of = path.join(cache, id + '.b64'); if (fs.existsSync(kf) && fs.readFileSync(kf, 'utf8') === key) return JSON.parse(fs.readFileSync(of, 'utf8'));

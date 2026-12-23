@@ -72,6 +72,54 @@ def riad(out, tex, size, q):
     col = [np.mean([c for _, c, w, g, _, _ in K.night if g == k], 0) for k in (1, 2, 3)]; mean = lambda c: c/(c@[.2126, .7152, .0722]); export.write(K, f'{out}/pack.bin', dict(at={k: fl(v) for k, v in at.items()}, lampk=[fl(mean(c)*k) for c, k in zip(col, LAMPK)], lamps=[[*fl(p), *fl(c), w, g] for p, c, w, g, _, _ in K.night]), raw)
 
 
+def woestijn(out, tex, size, q):
+    """hoogtekaart (cm, verschillen), licht op het zand (zon, hemel, hard zand, zout) en de gebouwen met een lichtkaart."""
+    import woestijn as M, duinen as D, bpy
+    from kit import Kit, lin
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    t0 = time.time(); h, W0 = D.terrein(); K, W = M.bouw(h); K.layout(size); SD, SC, ES = D.SUN, np.array([1.0, .80, .56]), 4.6; spp = lambda n: max(int(n*q), 4); H = np.round(h*100).astype(np.int32)
+    # zand rond de plekken kaatst licht en geeft schaduw
+    for x, z in {(round(p['v'][:, 0].mean()/60)*60, round(p['v'][:, 2].mean()/60)*60) for p in K.p}:
+        g = np.arange(-40, 41, 2); X, Z = np.meshgrid(x+g, z+g); I = np.arange(41*41).reshape(41, 41); K.block(np.stack([X, W['hoog'](X.ravel(), Z.ravel()).reshape(X.shape)-.03, Z], -1).reshape(-1, 3), np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4))
+    pp = np.array([[0., 50, 0]]); B = bake.Baker(K, size, tex, (np.repeat(pp, 6, 0), D6), SD)
+    for i, o in enumerate(o for o in bpy.data.objects if o.name.startswith('occ')): c = o.data.color_attributes['alb']; c.data.foreach_set('color', np.tile(np.r_[lin('#d9a066'), 1.], len(o.data.vertices)).astype(np.float32))
+    bake.world((0, 0, 0), (0, 0, 0), (0, 0, 0)); sun = bake.sun(SD, ES, 1.0); R = {}
+    for k in 'kvp': R['sun', k] = B.run(k, ['DIRECT'], spp(24))
+    sun.data.color = SC; wr = bake.world((.20, .40, .95), (.84, .92, 1.05), (.42, .28, .16)); wr.inputs[1].default_value = 1.05
+    for k in 'kvp': R['ind', k] = B.run(k, ['INDIRECT'], spp(70))
+    sun.hide_render = True
+    for k in 'kvp': R['sky', k] = B.run(k, ['DIRECT'], spp(56))
+    wr.inputs[1].default_value = 0; [bake.point(p, 60*s*s, .09, c*.45+np.array([.66, .40, .17])) for p, c, s in K.lights]
+    for k in 'kvp': R['lamp', k] = B.run(k, ['DIRECT', 'INDIRECT'], spp(30))
+    print('gebakken', round(time.time()-t0), 's'); I = bake.idmap(K, size); m = (R['sky', 'k']+R['ind', 'k']+R['sun', 'k']).sum(-1) > 0; E = bake.blur(bake.fill(R['ind', 'k']+R['sky', 'k']+R['lamp', 'k'], m, I), I, 1.2); NL = ndl(K, size, SD); V = np.clip(R['sun', 'k'].mean(-1)/(ES*np.maximum(NL, .04)), 0, 1); V = bake.blur(bake.fill(V[..., None], m & (NL > .04), I), I, .6)[..., 0]
+    im = lambda a, f, q_: Image.fromarray((np.clip(a, 0, 1)*255+.5).astype(np.uint8)).save(f'{out}/{f}', quality=q_, method=6); im(enc(E), 'lm.webp', 84); im(V, 'sv.webp', 80)
+    lf = B.leaf; nl_ = int(lf.sum()); a0 = 6
+    for k in ('ind', 'sky', 'lamp'): R[k, 'v'][lf] = R[k, 'p'][a0:a0+nl_]
+    nv = B.nv@SD; vv = np.clip(R['sun', 'v'].mean(-1)/(ES*np.maximum(nv, .05)), 0, 1); vv[nv < .05] = .5; vv[lf] = np.clip(R['sun', 'p'].mean(-1)[a0+nl_:]/ES, 0, 1); L = np.c_[enc(R['ind', 'v']+R['sky', 'v']+R['lamp', 'v']), vv]; o = 0
+    for p, k in B.partsv: p['l'] = L[o:o+k]; o += k
+    # licht op het zand, 50 cm per punt: duinen zelf, plus schaduw van alles wat erop staat
+    n = 2048; j, i = np.mgrid[0:n, 0:n]*.5; at = lambda a: ndi.map_coordinates(a, [j, i], order=1, mode='nearest').astype(np.float32); Z = at(D.zon(h)); S = at(D.lucht(h)); hs = at(h); vs = np.concatenate([p['v'] for p in K.p]); of = np.cumsum([0]+[len(p['v']) for p in K.p]); fs = np.concatenate([p['f']+a for p, a in zip(K.p, of)]); mt = np.concatenate([np.full(len(p['f']), p['mat'] in ('leaves', 'water')) for p in K.p]); T = BVHTree.FromPolygons(vs.tolist(), fs.tolist()); near = np.zeros((n, n), bool); c = np.round((vs[:, [2, 0]]-D.O)*2).astype(int).clip(0, n-1); near[c[:, 0], c[:, 1]] = 1; laag = near.copy()
+    for s in range(0, 56): near |= np.roll(laag, (int(-SD[2]/np.hypot(SD[0], SD[2])*s), int(-SD[0]/np.hypot(SD[0], SD[2])*s)), (0, 1))
+    near = ndi.binary_dilation(near, iterations=5); ys, xs = np.nonzero(near); print('zandpunten', len(ys)); rng = np.random.default_rng(1); dirs = [np.array([np.sin(a)*np.cos(e), np.sin(e), np.cos(a)*np.cos(e)]) for a, e in zip(np.arange(8)*2.399, (.35, .6, .9, 1.25, .45, .75, .3, 1.05))]; zz, ss = np.ones(len(ys), np.float32), np.ones(len(ys), np.float32); dv = Vector(SD)
+    for k, (y, x) in enumerate(zip(ys, xs)):
+        p = (x*.5+D.O, float(hs[y, x])+.06, y*.5+D.O); a = 0.
+        for dx, dz in ((-.15, -.15), (.15, .15), (.15, -.15), (-.15, .15)): r = T.ray_cast(Vector((p[0]+dx, p[1], p[2]+dz)), dv, 60); a += 0 if r[0] is None else .45 if mt[r[2]] else 1
+        zz[k] = 1-a/4; ss[k] = 1-sum(1 for d in dirs if T.ray_cast(Vector(p), Vector(d), 14)[0] is not None)/8*.85
+    Z[ys, xs] = np.minimum(Z[ys, xs], zz); ss_ = np.ones((n, n), np.float32); ss_[ys, xs] = ss; S = S*ndi.gaussian_filter(ss_, 1.0); im(np.stack([Z, S, at(W0['pad'])*.5+.5*at(W0['hard'])], -1), 'zand.webp', 88); im(np.stack([at(W0['zout'])[::2, ::2], at(W0['oase'])[::2, ::2], at(W0['pad'])[::2, ::2]], -1), 'grond.webp', 80)
+    # hoogte: voorspellen uit de buren, rest in twee bytes (gzip maakt het klein)
+    P = np.zeros_like(H); P[1:, 1:] = H[1:, :-1]+H[:-1, 1:]-H[:-1, :-1]; P[0, 1:] = H[0, :-1]; P[1:, 0] = H[:-1, 0]; r = H-P; u = np.where(r >= 0, r*2, -r*2-1).astype(np.uint16); z4 = np.clip(np.round(ndi.zoom(D.zon(h), .25, order=1)*255), 0, 255).astype(np.uint8)
+    raw = dict(hlaag=((u & 255).astype(np.uint8), {}), hhoog=((u >> 8).astype(np.uint8), {}), zon4=(z4, {})); fl = lambda v: [round(float(x), 3) for x in v]; BB = D.baan(538); rx = np.random.default_rng(12); st = []
+    while len(st) < 520:
+        x, z = rx.uniform(-430, 430), rx.uniform(-430, 335); 
+        if W0['zout'][int(z-D.O), int(x-D.O)] > .2 or np.hypot(*(BB-[x, z]).T).min() < 11 or any(np.hypot(x-a[0], z-a[1]) < 30 for k, a in D.PLEK.items() if k not in ('top', 'zout', 'rots')): continue
+        st.append([round(x, 1), round(z, 1), round(float(rx.gamma(2, .28)+.18), 2), round(float(rx.uniform(0, 6.3)), 2), int(rx.integers(0, 3))])
+    export.write(K, f'{out}/pack.bin', dict(at={k: fl(v) for k, v in W['at'].items()}, plek={k: list(v) for k, v in D.PLEK.items()}, sun=fl(SD), bots=W['bots'], schans=W['schans'], water=W['water'], vuur=W['vuur'], baan=[fl(p) for p in BB], stenen=st), raw); los = Kit(2); M.buggy(los); M.dieren(los)
+    for i in range(3): los.chunk = f'steen{i}'; M.rots(los, (0, 0, 0), 1., i+3, ['#a5653d', '#9a5a38', '#b57548'][i], (1, .62+.12*i, .9), n=13)
+    for p in los.p: p['lm'] = None
+    export.write(los, f'{out}/los.bin'); print('klaar', round(time.time()-t0), 's')
+
+
 LAMPK = (4., 6., 6.); NK = 4.          # schaal van de lampen; nachtlicht krijgt meer precisie (het spel deelt door NK)
 
 

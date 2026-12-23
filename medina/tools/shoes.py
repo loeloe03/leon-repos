@@ -65,8 +65,8 @@ def babouche(P, h=.0034):
     V, T, _ = G.clip(V, T, cut, .0012); return V, T[:, ::-1], F
 
 
-def sneaker_paint(F):
-    L = F.L+.012; C = lambda h: np.array([int(h[i:i+2], 16) for i in (1, 3, 5)])/255.
+def sneaker_paint(F, palet=None):
+    L = F.L+.012; C = lambda h: (lambda h: np.array([int(h[i:i+2], 16) for i in (1, 3, 5)])/255.)((palet or {}).get(h, h))
     def parts(p):
         c = F.loc(p); a, b, y = c.T; x, l, r = F.outline(.0045); m = np.interp(a, x, (l+r)/2); hw = np.interp(a, x, (r-l)/2); s = (b-m)/hw
         sole = smooth(.0095, .0070, y-.004*smooth(L-.05, L, a)); tongue = smooth(.44, .36, np.abs(s)+.35*smooth(.19, .23, a)*0)*smooth(.105, .115, a)*smooth(L-.080, L-.092, a)*(y > .03)

@@ -12,11 +12,13 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.Toast;
+import android.content.pm.PackageManager;
 import java.io.*;
+import java.util.Arrays;
 
 /** Toont het spel in een WebView en laat het meegebakken servertje draaien, zodat vrienden via de hotspot kunnen meedoen. */
 public class MainActivity extends Activity {
-    static Server server; WebView web; long terug;
+    static final String MIC = "android.permission.RECORD_AUDIO"; static Server server; WebView web; long terug; PermissionRequest vraag;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (Build.VERSION.SDK_INT >= 28) { WindowManager.LayoutParams p = getWindow().getAttributes(); try { WindowManager.LayoutParams.class.getField("layoutInDisplayCutoutMode").setInt(p, 1); getWindow().setAttributes(p); } catch (Exception e) { } }
@@ -24,14 +26,17 @@ public class MainActivity extends Activity {
             if (server == null) { long v = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime; final android.content.res.AssetManager as = getApplicationContext().getAssets(); Server s = new Server(new Server.Pagina() {
                 public InputStream open() throws IOException { return as.open("medina.html", 2); }
                 public long lengte() throws IOException { AssetFileDescriptor f = as.openFd("medina.html"); try { return f.getLength(); } finally { f.close(); } }
-            }, "a" + v); s.start(8080); server = s; }
+            }, "a" + v); s.start(8080); s.startVeilig(new File(getFilesDir(), "https.p12"), 8443); server = s; }
         } catch (Exception e) { Toast.makeText(this, "De server start niet: " + e.getMessage(), Toast.LENGTH_LONG).show(); return; }
         web = new WebView(this); web.setBackgroundColor(0xff0c1f1e); setContentView(web); WebSettings w = web.getSettings(); w.setJavaScriptEnabled(true); w.setDomStorageEnabled(true); w.setMediaPlaybackRequiresUserGesture(false); w.setAllowFileAccess(false); w.setAllowContentAccess(false); w.setTextZoom(100);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return !url.startsWith("http://localhost:" + server.poort + "/"); }
         });
-        web.setWebChromeClient(new WebChromeClient()); web.addJavascriptInterface(new Brug(), "MedinaApp"); web.loadUrl("http://localhost:" + server.poort + "/");
+        web.setWebChromeClient(new WebChromeClient() {      // microfoon voor de voicechat; alleen voor onze eigen pagina en alleen geluid
+            @Override public void onPermissionRequest(final PermissionRequest r) { runOnUiThread(new Runnable() { public void run() { boolean eigen = ("http://localhost:" + server.poort).equals(String.valueOf(r.getOrigin()).replaceAll("/$", "")), mic = Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE); if (!eigen || !mic) { r.deny(); return; } if (checkSelfPermission(MIC) == PackageManager.PERMISSION_GRANTED) { r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); return; } if (vraag != null) vraag.deny(); vraag = r; requestPermissions(new String[]{MIC}, 7); } }); }
+        }); web.addJavascriptInterface(new Brug(), "MedinaApp"); web.loadUrl("http://localhost:" + server.poort + "/");
     }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] g) { if (c != 7 || vraag == null) return; PermissionRequest r = vraag; vraag = null; if (g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else r.deny(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE); }
     @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }

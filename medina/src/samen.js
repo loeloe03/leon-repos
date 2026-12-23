@@ -6,23 +6,26 @@ import { Person, POSES } from './person.js';
 import { parsePack } from './pack.js';
 import { dress, G } from './goods.js';
 import { el, knop, ico } from './ui.js';
+import { Praat } from './praat.js';
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = (x, a, b, d = 0) => Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d;
 export const schoon = (s, n = 16) => String(s ?? '').replace(/[<>&"'`\u0000-\u001f]/g, '').trim().slice(0, n);
-export const WIE = { marco: 'Marco', hendrik: 'Hendrik Jan' };
+const OVER = { marco: 'Komt voor de zon en een scherpe prijs. Altijd in zijn beige jas, mét vlek.', leon: 'Groene pufferjas, witte polo. Laat zich geen toeristenprijs aansmeren.', justin: 'Witte hoodie, brede lach. Krijgt van elke verkoper een glas thee.', hendrik: 'Net wakker in de riad. Loopt in pyjama door de medina.' }, KIJK = { marco: 'zakken', leon: 'zakken', justin: 'zwaai', hendrik: 'schouders' };
+export const WIE = { marco: 'Marco', leon: 'Leon', justin: 'Justin', hendrik: 'Hendrik Jan' }, PAKKET = { marco: 'marco', leon: 'leon', justin: 'justin', hendrik: 'riad' };
 // wat je naar elkaar kunt roepen: [knop, tekst, houding]
 const ROEP = [['Zwaai', 'Hé!', 'zwaai'], ['Kom mee', 'Yallah, kom mee!', 'geef'], ['Thee?', 'Muntthee?', 'hart'], ['Te duur', 'Veel te duur!', 'schouders'], ['Haha', 'Hahaha!', 'armen'], ['Wacht', 'Wacht op mij!', 'zwaai']];
 
-export function kleed(p, w) { if (p.meshes.jacket) return dress(p, w); p.wear({ hideable: ['arms', 'feet', 'bust', 'broek'], show: ['feet', 'bust', 'broek'] }); p.lift = .004; }
-export const netjes = w => { const o = { top: 'jas', voet: 'sneakers', hoofd: null, bril: null }; for (const s in o) if (w && Object.hasOwn(G, w[s]) && G[w[s]].slot === s) o[s] = w[s]; return o; };
+export const kleed = dress;
+export const netjes = w => { const o = { top: 'jas', voet: 'sneakers', hoofd: null, bril: null, nek: null }; for (const s in o) if (w && Object.hasOwn(G, w[s]) && G[w[s]].slot === s) o[s] = w[s]; return o; };
 
 export class Samen {
   constructor(app) { this.app = app; this.net = new Net(); this.sp = new Map(); this.t = 0; this.v = new THREE.Vector3(); const h = this.net.h, { ui, audio } = app;
-    h.aan = () => { this.ik(); this.net.stuur({ k: 'wie' }); this.hud(); }; h.uit = () => { ui.toast('Verbinding kwijt. Ik probeer het opnieuw…'); this.hud(); app.nights?.netWeg(0); }; h.vol = () => ui.toast('Er doen al acht spelers mee.');
-    h.nieuw = i => { this.ik(i); this.hud(); }; h.wie = i => this.ik(i); h.weg = i => { const s = this.sp.get(i); if (s) { ui.toast(s.naam + ' is weg'); this.ruim(s); this.sp.delete(i); } this.hud(); app.nights?.netWeg(i); };
+    h.aan = () => { this.ik(); this.net.stuur({ k: 'wie' }); this.praat.meld(); this.hud(); }; h.uit = () => { ui.toast('Verbinding kwijt. Ik probeer het opnieuw…'); this.hud(); app.nights?.netWeg(0); this.praat.uit(); }; h.vol = () => ui.toast('Er doen al acht spelers mee.');
+    h.nieuw = i => { this.ik(i); this.praat.meld(i); this.hud(); }; h.wie = i => { this.ik(i); this.praat.meld(i); }; h.weg = i => { const s = this.sp.get(i); if (s) { ui.toast(s.naam + ' is weg'); this.ruim(s); this.sp.delete(i); } this.praat.weg(i); this.hud(); app.nights?.netWeg(i); };
     h.ik = (i, m) => { const s = this.sp.get(i), wie = WIE[m.wie] ? m.wie : 'marco', naam = schoon(m.n) || WIE[wie]; if (!s) { this.sp.set(i, { i, wie, naam, w: netjes(m.w), x: 0, z: 0, y: 0, v: 0, m: 0 }); if (m.klaar) this.komt(naam); } else { if (s.wie !== wie) this.ruim(s); if (m.klaar && !s.klaar) this.komt(naam); Object.assign(s, { wie, naam, w: netjes(m.w) }); if (s.p) kleed(s.p, s.w); if (s.lab) s.lab.firstChild.textContent = naam; } this.sp.get(i).klaar = !!m.klaar; this.hud(); };
     h.p = (i, m) => { const s = this.sp.get(i); if (!s) return; const [x, z, y, v, md] = Array.isArray(m.p) ? m.p : []; Object.assign(s, { tx: num(x, -20, 20), tz: num(z, -30, 30), ty: num(y, -99, 99), tv: num(v, 0, 5), m: md | 0 }); if (!s.er) { s.x = s.tx; s.z = s.tz; s.y = s.ty; s.er = 1; } };
     h.e = (i, m) => { const s = this.sp.get(i), r = ROEP[m.e | 0]; if (!s?.p || !r) return; this.roept(s.p, r); };
+    this.praat = new Praat(app, this);
     h.r = (i, m) => { const s = this.sp.get(i); if (s) this.riad(i, s, m); };
   }
   komt(n) { this.app.ui.toast(n + ' loopt nu ook rond!'); this.app.audio.bell?.(); }
@@ -33,11 +36,11 @@ export class Samen {
   roept(p, r) { p.pose = POSES[r[2]]; this.app.ui.bubble(p, r[1], 2.8); p.want.smile = .8; clearTimeout(p._rt); p._rt = setTimeout(() => { p.pose = null; p.want.smile = .2; }, 2600); }
   // figuur van een andere speler maken (gebruikt hetzelfde model, eigen kleren)
   async maak(s) {
-    const m = this.app.medina, A = this.app.A; s.bezig = 1; try { if (s.wie === 'hendrik') await A.bundle('riad'); if (!this.sp.has(s.i)) return; const pk = m['pk_' + s.wie] ||= parsePack(A.buf(s.wie + '/pack.bin')), p = new Person(pk, A.from(s.wie), m.env, { quality: [.25, .4, .7][this.app.level], world: true }); p.name = s.wie; p.speler = s; p.r = .28; kleed(p, s.w); s.p = p; m.scene.add(p.root); m.people.push(p); s.lab = this.app.ui.root.insertBefore(el('div', 'naamkaart', `<b>${s.naam}</b><i></i>`), this.app.ui.root.firstChild); } catch (e) { console.warn(e); s.fout = 1; } s.bezig = 0;
+    const m = this.app.medina, A = this.app.A; s.bezig = 1; try { await A.bundle(PAKKET[s.wie]); if (!this.sp.has(s.i)) return; const pk = m['pk_' + s.wie] ||= parsePack(A.buf(s.wie + '/pack.bin')), p = new Person(pk, A.from(s.wie), m.env, { quality: [.25, .4, .7][this.app.level], world: true }); p.name = s.wie; p.speler = s; p.r = .28; kleed(p, s.w); s.p = p; m.scene.add(p.root); m.people.push(p); s.lab = this.app.ui.root.insertBefore(el('div', 'naamkaart', `<b>${s.naam}</b><i></i>`), this.app.ui.root.firstChild); } catch (e) { console.warn(e); s.fout = 1; } s.bezig = 0;
   }
   // andere spelers bewegen; per tik een paar bytes over de hotspot
   update(dt) {
-    if (!this.net.on) return; const app = this.app, md = app.medina, P = md.P; this.t += dt; const r = app.mode === app.nights ? 1 : 0;
+    this.praat.update(dt); if (!this.net.on) return; const app = this.app, md = app.medina, P = md.P; this.t += dt; const r = app.mode === app.nights ? 1 : 0;
     if (this.t > .08) { const p = [+P.x.toFixed(2), +P.z.toFixed(2), +P.yaw.toFixed(2), +(P.v || 0).toFixed(1), md.ttl ? 2 : r], s = p.join(); if (s !== this.oud || this.t > 1) { this.oud = s; this.t = 0; this.net.stuur({ k: 'p', p }); } }
     for (const s of this.sp.values()) {
       if (!s.er) continue; if (!s.p && !s.bezig && !s.fout && s.m === 0) this.maak(s); const p = s.p; if (!p) continue; s.hier = s.m === 0; if (!s.hier) { p.root.visible = false; s.lab.style.opacity = 0; continue; }
@@ -46,23 +49,29 @@ export class Samen {
     }
   }
   // knoppen in de medina
-  hud() { const m = this.app.medina; if (!m?.hud) return; if (!this.knop) { this.knop = el('button', 'pil roepknop', '', () => this.roepen()); m.hud.append(this.knop); this.rij = null; } const n = this.sp.size; this.knop.classList.toggle('weg', !n); this.knop.innerHTML = ico('praat') + `<span>${n + 1}</span>`; if (!n) { this.rij?.remove(); this.rij = null; } }
+  hud() { this.praat.toon(); const m = this.app.medina; if (!m?.hud) return; if (!this.knop) { this.knop = el('button', 'pil roepknop', '', () => this.roepen()); m.hud.append(this.knop); this.rij = null; } const n = this.sp.size; this.knop.classList.toggle('weg', !n); this.knop.innerHTML = ico('praat') + `<span>${n + 1}</span>`; if (!n) { this.rij?.remove(); this.rij = null; } }
   roepen() { if (this.rij) { this.rij.remove(); this.rij = null; return; } const r = this.rij = el('div', 'roeprij'); ROEP.forEach((t, i) => r.append(knop(t[0], 'klein', () => { this.net.stuur({ k: 'e', e: i }); this.roept(this.app.medina.marco, t); r.remove(); this.rij = null; }))); this.app.medina.hud.append(r); }
 
   // ------------------------------------------------ wie ben je?
-  async kies() {
-    const { ui, S } = this.app; let wie = S.wie || (this.gast ? 'hendrik' : 'marco'); const v = ui.sheet(), i = el('input', 'naamveld'), r = el('div', 'rij wieRij'); i.maxLength = 16; i.placeholder = 'Je naam'; i.value = S.naam || ''; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Je naam'); i.addEventListener('keydown', e => e.stopPropagation()); const kn = {}; for (const k in WIE) { kn[k] = knop(WIE[k], 'klein', () => { wie = k; zet(); }); r.append(kn[k]); } const zet = () => { for (const k in kn) kn[k].classList.toggle('goud', k === wie); }; zet();
-    v.append(el('h2', '', 'Wie ben jij?'), i, el('div', 'uitleg', 'Met wie loop je rond? Iedereen mag dezelfde kiezen.'), r); await new Promise(f => v.append(knop('Klaar', 'hoofd vol', f))); S.naam = schoon(i.value) || WIE[wie]; const anders = (S.wie || 'marco') !== wie; S.wie = wie; this.app.save(); ui.close(); if (anders || this.app.medina.wie !== wie) await this.app.medina.wissel(wie); this.ik();
+  async kies(titel) {
+    const { ui, S, medina: m } = this.app; let wie = m.wie, bezig = 0; const was = { ...m.rig.o }, pose = m.marco.pose, yaw = m.P.yaw, vrij = !titel && !m.busy; if (vrij) { m.busy = true; this.app.input.on = false; } m.hud.classList.add('weg');
+    const kijk = () => { m.marco.pose = POSES[KIJK[m.wie]]; m.marco.want.smile = .55; }, v = ui.sheet('kies'), kop = el('div', 'wieKop'), r = el('div', 'wieRij'), i = el('input', 'naamveld'), kn = {}; m.orbit({ yaw: titel ? -1.72 : yaw, pitch: .03, d: 3.9, h: 1.02, fov: 34, min: .7, max: 4.2, auto: .12, draai: 1, track: d => 1.02 + Math.max(0, 1.9 - d) * .52 }); kijk();
+    i.maxLength = 16; i.placeholder = 'Je naam (mag leeg blijven)'; i.value = S.naam && !Object.values(WIE).includes(S.naam) ? S.naam : ''; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Je naam'); i.addEventListener('keydown', e => e.stopPropagation());
+    const zet = () => { kop.innerHTML = `<h2>${WIE[wie]}</h2><p>${OVER[wie]}</p>`; for (const k in kn) { kn[k].classList.toggle('goud', k === wie); kn[k].setAttribute('aria-pressed', k === wie); } };
+    // elke keuze staat meteen in beeld; snel doortikken laadt alleen de laatste
+    const pak = async k => { wie = k; zet(); if (bezig) return; bezig = 1; v.classList.add('laadt'); while (m.wie !== wie) { const w = wie; try { await m.wissel(w); } catch (e) { console.warn(e); ui.toast(`${WIE[w]} laden lukt niet.`); wie = m.wie; } } bezig = 0; v.classList.remove('laadt'); zet(); kijk(); };
+    for (const k in WIE) r.append(kn[k] = knop(WIE[k], 'klein', () => pak(k))); zet(); v.append(kop, r, i); await new Promise(f => v.append(knop('Dit ben ik', 'hoofd vol', async () => { while (bezig) await new Promise(g => setTimeout(g, 40)); f(); })));
+    S.wie = m.wie; S.naam = schoon(i.value) || WIE[S.wie]; this.app.save(); ui.close(); m.marco.want.smile = .15; m.marco.pose = titel ? POSES.zakken : null; if (titel) { m.P.yaw = yaw; m.orbit(was); } else { m.follow(); if (vrij) { m.busy = false; this.app.input.on = true; } m.hud.classList.remove('weg'); } this.ik();
   }
   get gast() { return !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && this.net.kan; }
   // ------------------------------------------------ uitleg en QR-code
-  async lobby() {
+  async lobby(titel) {
     const { ui } = this.app, v = ui.sheet('samen'); let klaar, tik; const stop = new Promise(f => klaar = f), vak = el('div'), lijst = el('div', 'spelers'); v.append(el('button', 'sluit klik', ico('dicht'), () => klaar(0)), el('h2', '', 'Samen spelen'), vak, lijst);
     if (!this.net.kan) vak.innerHTML = '<p>Samen spelen werkt zonder internet, via een hotspot. Eén telefoon is de gastheer en heeft daarvoor de Android-app <b>medina.apk</b> nodig. De rest hoeft niets te installeren.</p><p class="uitleg">Je speelt nu het losse bestand. Dat kan alleen in je eentje.</p>';
     else if (this.gast) vak.innerHTML = '<p>Je bent verbonden met de telefoon van de gastheer.</p>';
-    else { const app = window.MedinaApp; let oud; const st = async () => { let a = []; try { a = (await (await fetch('/info')).json()).adres; } catch { } if (oud === a.join()) return; oud = a.join(); if (!a.length) { vak.innerHTML = '<p><b>Zet eerst je hotspot aan</b>, of ga op dezelfde wifi als je vrienden. Mobiel internet is niet nodig.</p>'; if (app) vak.append(knop('Hotspot-instellingen', 'hoofd vol', () => app.hotspot())); return; } const q = qrcode(0, 'M'); q.addData(a[0]); q.make(); vak.innerHTML = `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 8, scalable: true })}</div><ol><li>Vrienden verbinden met jouw hotspot of wifi.</li><li>Ze scannen deze code met hun camera.</li></ol><div class="adres">${a[0].replace('http://', '')}</div>${a.length > 1 ? `<div class="uitleg">Lukt het niet? Probeer ${a.slice(1).map(x => x.replace('http://', '')).join(' of ')}</div>` : ''}<div class="uitleg">Vraagt een telefoon of je verbonden wilt blijven zonder internet? Kies ja.</div>`; if (app) vak.append(knop('Hotspot-instellingen', 'klein', () => app.hotspot())); }; await st(); tik = setInterval(st, 2500); }
+    else { const app = window.MedinaApp; let oud, stem = false; const st = async () => { let a = []; try { const j = await (await fetch('/info')).json(); a = stem && j.veilig?.length ? j.veilig : j.adres; } catch { } if (oud === a.join()) return; oud = a.join(); if (!a.length) { vak.innerHTML = '<p><b>Zet eerst je hotspot aan</b>, of ga op dezelfde wifi als je vrienden. Mobiel internet is niet nodig.</p>'; if (app) vak.append(knop('Hotspot-instellingen', 'hoofd vol', () => app.hotspot())); return; } const q = qrcode(0, 'M'); q.addData(a[0]); q.make(); vak.innerHTML = `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 8, scalable: true })}</div><ol><li>Vrienden verbinden met jouw hotspot of wifi.</li><li>Ze scannen deze code met hun camera.</li></ol><div class="adres">${a[0].replace('http://', '')}</div>${stem ? '<div class="uitleg">Deze code is voor vrienden die zelf ook willen praten. Hun telefoon waarschuwt dat de verbinding niet privé is, omdat het spel van jouw telefoon komt. Laat ze op een iPhone kiezen voor <b>Toon details</b> en <b>bezoek deze website</b>, op Android voor <b>Geavanceerd</b> en <b>Doorgaan</b>.</div>' : ''}${a.length > 1 ? `<div class="uitleg">Lukt het niet? Probeer ${a.slice(1).map(x => x.replace('http://', '')).join(' of ')}</div>` : ''}<div class="uitleg">Vraagt een telefoon of je verbonden wilt blijven zonder internet? Kies ja.</div>`; const r = el('div', 'rij'); for (const [t, w] of [['Alleen spelen', false], ['Met voicechat', true]]) r.append(knop(t, 'klein' + (stem === w ? ' goud' : ''), () => { stem = w; oud = null; st(); }, w ? 'mic' : undefined)); vak.prepend(r); if (app) vak.append(knop('Hotspot-instellingen', 'klein', () => app.hotspot())); }; await st(); tik = setInterval(st, 2500); }
     if (this.net.kan) { const t = () => { const l = [`${this.app.S.naam || WIE[this.app.S.wie || 'marco']} (jij)`, ...[...this.sp.values()].map(s => s.naam)]; const h = l.map(n => `<span>${n}</span>`).join(''); if (lijst.innerHTML !== h) lijst.innerHTML = h; }; t(); const id = setInterval(t, 600); stop.then(() => clearInterval(id)); v.append(knop('Naam en figuur kiezen', 'vol', () => klaar(1))); }
-    const r = await stop; clearInterval(tik); ui.close(); if (r) await this.kies();
+    const r = await stop; clearInterval(tik); ui.close(); if (r) await this.kies(titel);
   }
 
   // ------------------------------------------------ uitnodiging voor de riad

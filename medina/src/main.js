@@ -1,19 +1,22 @@
 // Marco in de Medina: opstarten, renderer, hoofdlus
 import * as THREE from 'three';
-import { dress } from './goods.js';
+import { dress, G } from './goods.js';
 import { Assets } from './assets.js';
 import { UI, Input, Kantel, stand, el, knop, ico } from './ui.js';
 import { Sound } from './audio.js';
 import { Medina } from './medina.js';
 import { Nights } from './nights.js';
-import { Samen } from './samen.js';
+import { Samen, WIE, netjes, schoon } from './samen.js';
 
 const q = new URLSearchParams(location.search.slice(1) || location.hash.slice(1)), store = { get() { try { return JSON.parse(localStorage.getItem('marco-medina') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('marco-medina', JSON.stringify(v)); } catch {} } };
+
+// spelstand die meekomt bij het overstappen naar de beveiligde pagina (voicechat); alleen bekende velden
+const over = () => { const t = new URLSearchParams(location.hash.slice(1)).get('over'); if (!t) return {}; history.replaceState(null, '', location.pathname + location.search); try { const s = JSON.parse(decodeURIComponent(escape(atob(t)))), o = {}, n = (k, m) => { if (Number.isFinite(s[k])) o[k] = Math.max(0, Math.min(m, s[k])); }; n('dh', 1e6); n('bank', 1e6); n('fame', 1e6); n('night', 99); n('best', 1e6); o.naam = schoon(s.naam); if (Object.hasOwn(WIE, s.wie)) o.wie = s.wie; o.wear = netjes(s.wear); if (Array.isArray(s.own)) o.own = [...new Set(['jas', 'sneakers', ...s.own.filter(k => Object.hasOwn(G, k))])]; o.done = {}; for (const k in s.done || {}) if (/^[a-z0-9]{1,16}$/i.test(k)) o.done[k] = 1; return o; } catch { return {}; } };
 
 class App {
   constructor() {
     const cv = this.cv = document.getElementById('c'); this.q = q; this.audio = new Sound(); this.ui = new UI(this.audio); this.input = new Input(cv, this.ui); this.kantel = new Kantel(this.input); this.input.kijkt = () => this.mode && (this.mode === this.nights ? (this.nights.mode === 'spel' && !this.nights.g?.tab ? 1 : 0) : this.input.on ? -1 : 0);      // buiten draait de camera om Marco heen, in bed kijk je zelf
-    this.S = Object.assign({ dh: 850, bank: 2500, own: ['jas', 'sneakers'], wear: { top: 'jas', voet: 'sneakers', hoofd: null, bril: null }, done: {}, last: {}, fame: 0, night: 1, best: 0, snd: 1, stem: 1, kw: 'auto', stand: 'auto', kantel: 0 }, store.get()); this.S.wear.top = 'jas';      // Marco begint altijd in zijn eigen beige jas
+    this.S = Object.assign({ dh: 850, bank: 2500, own: ['jas', 'sneakers'], wear: { top: 'jas', voet: 'sneakers', hoofd: null, bril: null, nek: null }, done: {}, last: {}, fame: 0, night: 1, best: 0, snd: 1, stem: 1, kw: 'auto', stand: 'auto', kantel: 0, praat: 'dichtbij' }, store.get(), over()); this.S.wear.top = 'jas';      // Marco begint altijd in zijn eigen beige jas
     const r = this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('test') }); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     this.A = new Assets(); this.A.aniso = Math.min(8, r.capabilities.getMaxAnisotropy()); this.mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer:coarse)').matches;
     const mem = navigator.deviceMemory || 8; if (window.MedinaApp?.stand && this.S.stand !== 'auto') stand(this.S.stand); if (this.S.kantel && Kantel.kan) { if (window.DeviceOrientationEvent.requestPermission) addEventListener('click', () => this.kantel.zet(1), { once: true }); else this.kantel.zet(1); } this.level = this.S.kw === 'laag' ? 0 : this.S.kw === 'hoog' ? 2 : mem <= 3 ? 0 : 1; this.pr = 1; this.maxPR = Math.min(devicePixelRatio || 1, [1.25, 1.75, 2.5][this.level]); this.scale = 1; this.ft = 16; addEventListener('resize', () => this.size()); this.size();

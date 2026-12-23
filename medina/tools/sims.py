@@ -31,7 +31,7 @@ def jacket(P):
     v0 = P.rest(); j = P.jr(); B = H.BI; arm, La, elb, hand, sho = arms(P); hip, neck = j[B['hips']], j[B['neck']]; hem = hip[1]-.045
     def off(p):
         t, q, _ = arm(p); a = smooth(sho[0]-.01, sho[0]+.06, q[:, 0]); y = p[:, 1]
-        to = np.interp(y, [hem-.02, hem+.045, hem+.09, hem+.20, hem+.38, sho[1]-.02, sho[1]+.05, neck[1]], [.011, .012, .030, .034, .028, .022, .015, .012])
+        to = np.interp(y, [hem-.02, hem+.045, hem+.09, hem+.20, hem+.38, sho[1]-.02, sho[1]+.05, neck[1]], [.011, .012, .030, .034, .028, .022, .015, .012])*(1.35 if P.name == 'justin' else 1.12 if P.name == 'leon' else 1)      # ruime hoodie, dikke jas
         ar = np.interp(t, [-.30, -.12, 0, .10, La-.07, La-.035, La+.05], [.022, .027, .028, .027, .023, .008, .006]); return to*(1-a)+ar*a
     V, F = G.shell(v0, P.bF, [-.66, hem-.06, -.26], [.66, neck[1]+.10, .36], off, h=.0085, blur=1.0); V = G.relax(V, F, 8); t, q, _ = arm(V)
     V, F, _ = G.clip(V, F, lambda p: p[:, 1]-hem); V, F, _ = G.clip(V, F, lambda p: neck[1]+.004+.10*np.clip(-(p[:, 2]-neck[2]), -.13, .05)-p[:, 1])
