@@ -63,6 +63,7 @@ import nl.gitaarapp.ui.schermen.VandaagModel
 import nl.gitaarapp.ui.schermen.VandaagScherm
 import nl.gitaarapp.ui.schermen.WisselsModel
 import nl.gitaarapp.ui.schermen.WisselsScherm
+import nl.gitaarapp.ui.thema.Hout
 
 enum class Tab(val route: String, val titel: String, val icoon: ImageVector) {
     VANDAAG("vandaag", "Vandaag", Iconen.Vandaag),
@@ -227,7 +228,7 @@ private fun Schermen(nav: NavHostController, onderdelen: Onderdelen, versie: Str
 private fun Hoofdmenu(nav: NavHostController) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(Iconen.Meer, "Menu", tint = nl.gitaarapp.ui.thema.Hout.Vuren) }
+        IconButton({ open = true }) { Icon(Iconen.Meer, "Menu", tint = Hout.Vuren) }
         DropdownMenu(open, { open = false }) {
             for ((naam, route) in listOf("Stemmen" to Route.STEMMEN, "Akkoordcheck" to Route.AKKOORDCHECK, "Instellingen" to Route.INSTELLINGEN)) {
                 DropdownMenuItem({ Text(naam, style = MaterialTheme.typography.bodyLarge) }, onClick = {

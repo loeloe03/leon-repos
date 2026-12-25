@@ -3,6 +3,7 @@ package nl.gitaarapp
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
 import nl.gitaarapp.kern.geluid.SAMPLERATE
 import nl.gitaarapp.kern.geluid.Snaarsynthese
 import nl.gitaarapp.kern.hals.Drieklank
@@ -123,6 +124,8 @@ class HalsTest {
         val check = AkkoordcheckModel(app.onderdelen)
         val ijk = IjkModel(app.onderdelen)
         geluid.microfoon = stil
+        runBlocking { app.onderdelen.bewaarplaats.wijzig { it.copy(luisteren = true) } }
+        wachtTot { app.onderdelen.bewaarplaats.nu.luisteren }
         app.onderdelen.regie.startPatroon()
         wachtTot { geluid.neemtOp }
         assertTrue(app.onderdelen.luisterpost.luistert.value)
