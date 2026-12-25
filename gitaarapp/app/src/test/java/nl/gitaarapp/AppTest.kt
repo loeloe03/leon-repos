@@ -1,6 +1,8 @@
 package nl.gitaarapp
 
 import android.os.Looper
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -145,6 +147,13 @@ class AppTest {
         wachtOp("Week 9 van 12")
         assertEquals(60, motor.bpm)
         assertEquals(8, app.onderdelen.regie.keuze.value.patroon.nr)
+    }
+
+    @Test
+    fun `de app vraagt alleen de microfoon`() {
+        val rechten = compose.activity.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toList()
+        assertTrue("$rechten", Manifest.permission.RECORD_AUDIO in rechten)
+        assertFalse("$rechten", Manifest.permission.INTERNET in rechten)
     }
 
     private fun verstrijk(seconden: Int) {

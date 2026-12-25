@@ -55,6 +55,8 @@ fun Halsbeeld(
         fun x(snaar: Int) = links + (6 - snaar + 0.5f) * tussen
         fun y(fret: Int) = (fret + 0.5f) * rij
 
+        // De hele hals ligt op donker hout, ook in het lichte thema: zo blijven topkam en fretnummers leesbaar.
+        drawRoundRect(Hout.PalissanderDiep, size = size, cornerRadius = CornerRadius(12.dp.toPx()))
         drawRoundRect(Hout.Palissander, Offset(links, rij), Size(breedte, size.height - rij), CornerRadius(4.dp.toPx()))
         // Topkam onder de rij met open snaren.
         drawRect(Hout.VurenLicht, Offset(links, rij - 3.dp.toPx()), Size(breedte, 6.dp.toPx()))
@@ -67,7 +69,7 @@ fun Halsbeeld(
         for (snaar in 1..6) drawLine(snaarkleur(snaar), Offset(x(snaar), rij), Offset(x(snaar), size.height), SNAARDIKTE[snaar - 1].dp.toPx())
         for (fret in 0..Drieklankvormen.HOOGSTE_FRET) {
             val merk = fret in listOf(0, 3, 5, 7, 9, 12)
-            schrijf(meter, "$fret", Offset(links / 2 - 2.dp.toPx(), y(fret)), Hout.Vuren.copy(alpha = if (merk) 1f else 0.6f), if (merk) 16f else 13f)
+            schrijf(meter, "$fret", Offset(links / 2 - 2.dp.toPx(), y(fret)), Hout.Vuren.copy(alpha = if (merk) 1f else 0.72f), if (merk) 16f else 13f)
         }
 
         for (vorm in vormen) {

@@ -1,6 +1,5 @@
 package nl.gitaarapp.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -27,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -41,13 +38,11 @@ import nl.gitaarapp.oefenen.Dagstand
 import nl.gitaarapp.kern.inhoud.Akkoord
 import nl.gitaarapp.kern.inhoud.Akkoorden
 import nl.gitaarapp.kern.regels.Bloksoort
-import nl.gitaarapp.ui.onderdelen.Hoofdknop
-import nl.gitaarapp.ui.onderdelen.Houtkop
 import nl.gitaarapp.ui.onderdelen.Iconen
-import nl.gitaarapp.ui.onderdelen.Nevenknop
-import nl.gitaarapp.ui.onderdelen.Zijmarge
 import nl.gitaarapp.ui.schermen.AkkoordcheckModel
 import nl.gitaarapp.ui.schermen.AkkoordcheckScherm
+import nl.gitaarapp.ui.schermen.HalsModel
+import nl.gitaarapp.ui.schermen.HalsScherm
 import nl.gitaarapp.ui.schermen.IjkModel
 import nl.gitaarapp.ui.schermen.IjkScherm
 import nl.gitaarapp.ui.schermen.InstellingenModel
@@ -191,7 +186,7 @@ private fun Schermen(nav: NavHostController, onderdelen: Onderdelen, versie: Str
         composable(Tab.PATRONEN.route) {
             PatronenScherm(viewModel { PatronenModel(onderdelen) }, { menu() }, naarIjken = { nav.navigate(Route.IJKEN) })
         }
-        composable(Tab.HALS.route) { Nogniet("Hals", menu) }
+        composable(Tab.HALS.route) { HalsScherm(viewModel { HalsModel(onderdelen) }) { menu() } }
         composable(Tab.SCHEMA.route) { SchemaScherm(onderdelen, { menu() }, naarVandaag = { nav.naarTab(Tab.VANDAAG) }) }
         composable(Tab.LOGBOEK.route) { LogboekScherm(onderdelen) { menu() } }
         composable(Route.STEMMEN) { StemScherm(viewModel { StemModel(onderdelen) }, terug) }
@@ -215,17 +210,6 @@ private fun Schermen(nav: NavHostController, onderdelen: Onderdelen, versie: Str
             MuziekInhoud(if (dag.begonnenOpMs != null) dag.week else onderdelen.regie.week, terug)
         }
         composable(Route.TESTOPNAMES) { TestopnameScherm(viewModel { TestopnameModel(onderdelen) }, terug) }
-    }
-}
-
-@Composable
-private fun Nogniet(titel: String, menu: @Composable () -> Unit, knoppen: @Composable () -> Unit = {}) {
-    Column {
-        Houtkop(titel, actie = { menu() })
-        Column(Modifier.padding(Zijmarge), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Dit scherm komt in de volgende versie. Patronen, stemmen en de akkoordcheck werken al.", style = MaterialTheme.typography.bodyLarge)
-            knoppen()
-        }
     }
 }
 

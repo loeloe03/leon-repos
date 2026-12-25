@@ -6,14 +6,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import nl.gitaarapp.audio.Eindrapport
@@ -24,10 +30,15 @@ import nl.gitaarapp.audio.Nootplek
 import nl.gitaarapp.audio.Speelopdracht
 import nl.gitaarapp.audio.Speelpositie
 import nl.gitaarapp.audio.Uitgang
+import nl.gitaarapp.kern.hals.Drieklank
+import nl.gitaarapp.kern.hals.Drieklankvormen
+import nl.gitaarapp.kern.hals.Quizvraag
+import nl.gitaarapp.kern.hals.Snarengroep
 import nl.gitaarapp.kern.inhoud.Akkoorden
 import nl.gitaarapp.kern.inhoud.Patronen
 import nl.gitaarapp.kern.inhoud.Vinger
 import nl.gitaarapp.kern.inhoud.Weken
+import nl.gitaarapp.kern.luisteren.Drieklankuitslag
 import nl.gitaarapp.kern.luisteren.IjkFase
 import nl.gitaarapp.kern.luisteren.Klankoordeel
 import nl.gitaarapp.kern.luisteren.Klinkt
@@ -53,14 +64,20 @@ import nl.gitaarapp.ui.Tab
 import nl.gitaarapp.ui.schermen.AkkoordcheckInhoud
 import nl.gitaarapp.ui.schermen.Checkstand
 import nl.gitaarapp.ui.schermen.Checkstap
+import nl.gitaarapp.ui.schermen.HalsInhoud
+import nl.gitaarapp.ui.schermen.Halsmodus
+import nl.gitaarapp.ui.schermen.Halsstand
 import nl.gitaarapp.ui.schermen.IjkInhoud
 import nl.gitaarapp.ui.schermen.Ijkstand
 import nl.gitaarapp.ui.schermen.InstellingenInhoud
+import nl.gitaarapp.ui.schermen.Kijkvraag
 import nl.gitaarapp.ui.schermen.LogboekInhoud
 import nl.gitaarapp.ui.schermen.MuziekInhoud
 import nl.gitaarapp.ui.schermen.Opnamestand
 import nl.gitaarapp.ui.schermen.PatronenInhoud
+import nl.gitaarapp.ui.schermen.Quizscore
 import nl.gitaarapp.ui.schermen.SchemaInhoud
+import nl.gitaarapp.ui.schermen.Speelvraag
 import nl.gitaarapp.ui.schermen.StemInhoud
 import nl.gitaarapp.ui.schermen.TestopnameInhoud
 import nl.gitaarapp.ui.schermen.VandaagInhoud
@@ -68,6 +85,7 @@ import nl.gitaarapp.ui.schermen.Vandaagstand
 import nl.gitaarapp.ui.schermen.Wisselstand
 import nl.gitaarapp.ui.schermen.WisselsInhoud
 import nl.gitaarapp.ui.thema.GitaarThema
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,11 +104,52 @@ class SchermTest {
 
     private fun beeld(
         naam: String, donker: Boolean = false, tab: Tab? = null, motor: Motorstand = Motorstand(bpm = 66), dag: Dagstand = Dagstand(),
-        inhoud: @Composable () -> Unit,
+        letters: Float = 1f, inhoud: @Composable () -> Unit,
     ) {
-        compose.setContent { GitaarThema(donker) { Kader(tab, motor, dag, inhoud = inhoud) } }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, letters)) {
+                GitaarThema(donker) { Kader(tab, motor, dag, inhoud = inhoud) }
+            }
+        }
         compose.onRoot().captureRoboImage("build/schermen/$naam.png")
+        keurBedienbaar(naam)
     }
+
+    /** Alles wat je kunt aantikken heeft een naam voor TalkBack en is minstens 48 dp hoog en breed. */
+    private fun keurBedienbaar(naam: String) {
+        for (knoop in compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()) {
+            val config = knoop.config
+            val label = config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString { it.text } +
+                config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
+            assertTrue("$naam: aantikbaar zonder naam op ${knoop.boundsInRoot}", label.isNotBlank())
+            val vak = knoop.touchBoundsInRoot
+            val minimaal = 47.5f * knoop.layoutInfo.density.density
+            // Half achter de balk gescholde knoppen zijn afgekapt; die tellen niet.
+            if (knoop.boundsInRoot.height >= knoop.size.height - 1) {
+                assertTrue("$naam: '$label' is ${vak.width} x ${vak.height}, minimaal $minimaal", vak.width >= minimaal && vak.height >= minimaal)
+            }
+        }
+    }
+
+    @Test
+    fun `patronen met grote letters`() = beeld("groot-patronen", tab = Tab.PATRONEN, motor = luisterend, letters = 1.5f) {
+        PatronenInhoud(
+            keuze, luisterend, mutableStateOf(Speelpositie(1, 6, 0.4, Akkoorden.van("G"))), oordelen(),
+            Ronde(1, 66, rapport, punt, 68), null, null, null, Voorkeuren(luisteren = true), Uitgang.LUIDSPREKER, magLuisteren = true,
+        )
+    }
+
+    @Test
+    fun `vandaag met grote letters`() {
+        val dag = Dagstand(Dagsessie(actief = Bloksoort.PATROON), resterendMs = 312_000, minuten = 7, week = week)
+        beeld("groot-vandaag", tab = Tab.VANDAAG, motor = Motorstand(bpm = 120), dag = dag, letters = 1.5f) { VandaagInhoud(Vandaagstand(week, 62, dag = dag), vandaagDatum) }
+    }
+
+    @Test
+    fun `hals met grote letters`() = beeld("groot-hals", tab = Tab.HALS, letters = 1.5f) { HalsInhoud(Halsstand(gekozen = am[1])) }
+
+    @Test
+    fun `stemmen met grote letters`() = beeld("groot-stemmen", letters = 1.5f) { StemInhoud(Stemstand(5, -18.4, 108.8), vastOp = null) }
 
     private val week = Weken.van(3)
     private val keuze = Oefenkeuze.van(week)
@@ -253,4 +312,37 @@ class SchermTest {
 
     @Test
     fun muziek() = beeld("muziek") { MuziekInhoud(week) }
+
+    private val am = Drieklankvormen.van(Drieklank.van("Am"), Snarengroep.HOOG)
+
+    @Test
+    fun hals() = beeld("hals", tab = Tab.HALS) { HalsInhoud(Halsstand(gekozen = am[1])) }
+
+    @Test
+    fun `hals in het blok drieklanken`() {
+        val dag = Dagstand(Dagsessie(actief = Bloksoort.DRIEKLANKEN, gestartOpMs = 1), resterendMs = 200_000, minuten = 12)
+        beeld("hals-blok", donker = true, tab = Tab.HALS, dag = dag) { HalsInhoud(Halsstand(Drieklank.van("F"), Snarengroep.MIDDEN), taak = Weken.van(7).drieklankTaak) }
+    }
+
+    @Test
+    fun speelquiz() = beeld("speelquiz", tab = Tab.HALS) {
+        val uit = Drieklankuitslag(am[1], listOf(Klankoordeel(60, Klinkt.GOED), Klankoordeel(64, Klinkt.DOF), Klankoordeel(69, Klinkt.ANDERE_NOOT, "A#")))
+        HalsInhoud(Halsstand(modus = Halsmodus.SPEELQUIZ, speelvraag = Speelvraag(Drieklank.van("Am"), uit, mis = true), score = Quizscore(3, 5)))
+    }
+
+    @Test
+    fun `speelquiz goed donker`() = beeld("speelquiz-goed", donker = true, tab = Tab.HALS) {
+        val uit = Drieklankuitslag(am[1], am[1].noten.map { Klankoordeel(it, Klinkt.GOED) })
+        HalsInhoud(Halsstand(modus = Halsmodus.SPEELQUIZ, speelvraag = Speelvraag(Drieklank.van("Am"), uit), score = Quizscore(4, 5)))
+    }
+
+    @Test
+    fun `kijkquiz vraag`() = beeld("kijkquiz", tab = Tab.HALS) {
+        HalsInhoud(Halsstand(modus = Halsmodus.KIJKQUIZ, kijkvraag = Kijkvraag(Quizvraag(am[2], listOf("F#", "Am", "A", "Dm")))))
+    }
+
+    @Test
+    fun `kijkquiz fout donker`() = beeld("kijkquiz-fout", donker = true, tab = Tab.HALS) {
+        HalsInhoud(Halsstand(modus = Halsmodus.KIJKQUIZ, kijkvraag = Kijkvraag(Quizvraag(am[2], listOf("F#", "Am", "A", "Dm")), "A"), score = Quizscore(6, 8)))
+    }
 }

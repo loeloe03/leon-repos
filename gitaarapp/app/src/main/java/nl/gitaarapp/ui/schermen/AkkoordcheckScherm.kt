@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,7 @@ class AkkoordcheckModel(private val onderdelen: Onderdelen) : ViewModel() {
     val ijking = onderdelen.luisterpost.ijking
     val fout = onderdelen.luisterpost.fout
     val magLuisteren = onderdelen.microfoonMag
+    val motor = onderdelen.motor.stand
 
     fun kies(akkoord: Akkoord) {
         onderdelen.luisterpost.stop()
@@ -126,6 +128,9 @@ fun AkkoordcheckScherm(model: AkkoordcheckModel, terug: () -> Unit, naarWissels:
     val ijking by model.ijking.collectAsStateWithLifecycle()
     val fout by model.fout.collectAsStateWithLifecycle()
     val recht = rememberMicrofoonrecht(model.magLuisteren)
+    val motor by model.motor.collectAsStateWithLifecycle()
+    // De metronoom zou door de check heen tikken.
+    LaunchedEffect(motor.bezig) { if (motor.bezig) model.breekAf() }
     LifecycleResumeEffect(Unit) { onPauseOrDispose { model.breekAf() } }
     LifecycleResumeEffect(stand.stap) {
         if (stand.stap == Checkstap.SNAREN_GEDAAN || stand.stap == Checkstap.AANSLAG_GEDAAN) model.rust()
