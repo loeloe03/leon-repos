@@ -9,7 +9,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import nl.gitaarapp.audio.Eindrapport
@@ -34,12 +38,16 @@ import nl.gitaarapp.kern.luisteren.Stemstand
 import nl.gitaarapp.kern.luisteren.Strengheid
 import nl.gitaarapp.kern.regels.Bloksoort
 import nl.gitaarapp.kern.regels.Dagsessie
+import nl.gitaarapp.kern.regels.Gevoel
 import nl.gitaarapp.kern.regels.Oefenstukje
 import nl.gitaarapp.kern.regels.Rapport
+import nl.gitaarapp.kern.regels.Sessie
+import nl.gitaarapp.kern.regels.Telling
 import nl.gitaarapp.kern.regels.Verbeterpunt
 import nl.gitaarapp.kern.regels.Voorkeuren
 import nl.gitaarapp.oefenen.Dagstand
 import nl.gitaarapp.oefenen.Oefenkeuze
+import nl.gitaarapp.oefenen.Opgeslagen
 import nl.gitaarapp.ui.Kader
 import nl.gitaarapp.ui.Tab
 import nl.gitaarapp.ui.schermen.AkkoordcheckInhoud
@@ -48,10 +56,15 @@ import nl.gitaarapp.ui.schermen.Checkstap
 import nl.gitaarapp.ui.schermen.IjkInhoud
 import nl.gitaarapp.ui.schermen.Ijkstand
 import nl.gitaarapp.ui.schermen.InstellingenInhoud
+import nl.gitaarapp.ui.schermen.LogboekInhoud
+import nl.gitaarapp.ui.schermen.MuziekInhoud
 import nl.gitaarapp.ui.schermen.Opnamestand
 import nl.gitaarapp.ui.schermen.PatronenInhoud
+import nl.gitaarapp.ui.schermen.SchemaInhoud
 import nl.gitaarapp.ui.schermen.StemInhoud
 import nl.gitaarapp.ui.schermen.TestopnameInhoud
+import nl.gitaarapp.ui.schermen.VandaagInhoud
+import nl.gitaarapp.ui.schermen.Vandaagstand
 import nl.gitaarapp.ui.schermen.Wisselstand
 import nl.gitaarapp.ui.schermen.WisselsInhoud
 import nl.gitaarapp.ui.thema.GitaarThema
@@ -60,6 +73,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** Tekent elk scherm op telefoonmaat. De beelden komen in `app/build/schermen`. */
 @RunWith(AndroidJUnit4::class)
@@ -170,4 +185,72 @@ class SchermTest {
 
     @Test
     fun testopnames() = beeld("testopnames") { TestopnameInhoud(Opnamestand(), emptyList(), keuze, 66, mutableStateOf(null)) }
+
+    private val vandaagDatum = LocalDate.of(2026, 12, 25)
+    private val zone = ZoneId.of("Europe/Amsterdam")
+
+    /** Drie weken oefenen met patroon 1, 2 en 3, op wisselende dagen. */
+    private val logboek: List<Sessie> = listOf(
+        // dagen geleden, week, bpm, minuten, goed, afwijking, spreiding
+        listOf(20, 1, 60, 20, 71, 22, 41), listOf(19, 1, 63, 18, 78, 18, 36), listOf(17, 1, 66, 20, 74, 25, 38), listOf(13, 2, 60, 12, 82, 8, 30),
+        listOf(12, 2, 63, 20, 88, -4, 25), listOf(10, 2, 66, 21, 90, -12, 22), listOf(8, 3, 56, 20, 69, 31, 44), listOf(6, 3, 56, 24, 77, 24, 35),
+        listOf(5, 3, 59, 8, 75, 19, 37), listOf(3, 3, 59, 20, 84, 15, 29), listOf(1, 3, 62, 19, 88, 9, 24), listOf(0, 3, 65, 16, 91, 6, 21),
+    ).mapIndexed { i, (dagen, week, bpm, minuten, goed, af, spreiding) ->
+        Sessie(
+            id = i + 1L, tijdMs = vandaagDatum.minusDays(dagen.toLong()).atTime(19, 30).atZone(zone).toInstant().toEpochMilli(),
+            week = week, patroon = week, bpm = bpm, minuten = minuten, gevoel = Gevoel.entries[i % 3], notitie = if (i == 11) "Duim liep vanzelf door" else "",
+            percentageGoed = goed.toDouble(), afwijkingMs = af.toDouble(), spreidingMs = spreiding.toDouble(), zwaksteStap = 5, zwaksteAkkoord = "G",
+        )
+    }.reversed()
+
+    private operator fun <T> List<T>.component6() = this[5]
+    private operator fun <T> List<T>.component7() = this[6]
+
+    @Test
+    fun vandaag() = beeld("vandaag", tab = Tab.VANDAAG, motor = Motorstand(bpm = 62)) { VandaagInhoud(Vandaagstand(week, 62), vandaagDatum) }
+
+    @Test
+    fun `vandaag halverwege donker`() {
+        val dag = Dagstand(
+            Dagsessie(mapOf(Bloksoort.WISSELS to 240_000L, Bloksoort.PATROON to 480_000L), setOf(Bloksoort.WISSELS, Bloksoort.PATROON)),
+            minuten = 12, totaalMs = 720_000, begonnenOpMs = vandaagDatum.atTime(19, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            week = week, telling = Telling(mapOf(0 to Telling.Groep(100, 87))), afgelopen = Bloksoort.PATROON,
+        )
+        beeld("vandaag-halverwege", donker = true, tab = Tab.VANDAAG, dag = dag) { VandaagInhoud(Vandaagstand(week, 62, dag = dag), vandaagDatum) }
+    }
+
+    @Test
+    fun `vandaag met voorstel`() = beeld("vandaag-voorstel", tab = Tab.VANDAAG, motor = Motorstand(bpm = 80)) {
+        VandaagInhoud(Vandaagstand(week, 80, 4, Weken.van(4), opgeslagen = Opgeslagen(week, 77, 80, 91.0)), vandaagDatum)
+    }
+
+    @Test
+    fun `opslaankaart in beeld`() {
+        val dag = Dagstand(
+            Dagsessie(klaar = Bloksoort.entries.toSet()), minuten = 19, totaalMs = 1_140_000, week = week,
+            begonnenOpMs = vandaagDatum.minusDays(2).atTime(19, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+        )
+        compose.setContent { GitaarThema(false) { Kader(Tab.VANDAAG, Motorstand(bpm = 62), dag) { VandaagInhoud(Vandaagstand(week, 62, dag = dag), vandaagDatum) } } }
+        compose.onNodeWithText("Weggooien").performScrollTo()
+        compose.onRoot().captureRoboImage("build/schermen/vandaag-opslaan.png")
+    }
+
+    @Test
+    fun schema() = beeld("schema", tab = Tab.SCHEMA) { SchemaInhoud(Voorkeuren(week = 3, tempos = mapOf(1 to 84, 2 to 81, 3 to 62)), beginOpen = 4) }
+
+    @Test
+    fun logboek() = beeld("logboek", tab = Tab.LOGBOEK) { LogboekInhoud(logboek, vandaagDatum, zone) }
+
+    @Test
+    fun `logboek onderaan donker`() {
+        compose.setContent { GitaarThema(true) { Kader(Tab.LOGBOEK, Motorstand(bpm = 62), Dagstand()) { LogboekInhoud(logboek, vandaagDatum, zone) } } }
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+        compose.onRoot().captureRoboImage("build/schermen/logboek-onder.png")
+    }
+
+    @Test
+    fun `logboek leeg`() = beeld("logboek-leeg", tab = Tab.LOGBOEK) { LogboekInhoud(emptyList(), vandaagDatum, zone) }
+
+    @Test
+    fun muziek() = beeld("muziek") { MuziekInhoud(week) }
 }

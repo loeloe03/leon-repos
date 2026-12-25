@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import nl.gitaarapp.audio.Motorstand
 import nl.gitaarapp.kern.regels.Bloksoort
@@ -63,7 +62,7 @@ fun Tempobalk(
                 ) {
                     Text(
                         "${motor.bpm}", Modifier.alignByBaseline(),
-                        style = MaterialTheme.typography.displayMedium.merge(TextStyle(fontFeatureSettings = "tnum, lnum")), maxLines = 1,
+                        style = MaterialTheme.typography.displayMedium, maxLines = 1,
                     )
                     Text(" bpm", Modifier.alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
@@ -100,7 +99,7 @@ private fun Blokregel(blok: Bloksoort, dag: Dagstand, bijPauze: () -> Unit, bijK
             Text(blok.titel, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Text(
                 klok(dag.resterendMs) + if (dag.sessie.loopt) "" else " gepauzeerd",
-                style = MaterialTheme.typography.headlineSmall.merge(TextStyle(fontFeatureSettings = "tnum, lnum")),
+                style = MaterialTheme.typography.headlineSmall,
             )
         }
         TextButton(bijPauze, Modifier.heightIn(min = 48.dp)) { Text(if (dag.sessie.loopt) "Pauze" else "Verder") }

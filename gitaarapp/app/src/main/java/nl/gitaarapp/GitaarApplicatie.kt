@@ -21,6 +21,7 @@ import nl.gitaarapp.audio.Uitgang
 import nl.gitaarapp.audio.Uitgangen
 import nl.gitaarapp.oefenen.Oefenregie
 import nl.gitaarapp.oefenen.Sessiebeheer
+import nl.gitaarapp.kern.inhoud.Week
 import nl.gitaarapp.opslag.Bewaarplaats
 import nl.gitaarapp.opslag.Logboekdatabase
 import nl.gitaarapp.opslag.Testopnames
@@ -46,6 +47,14 @@ class Onderdelen(
     init {
         // Alvast alle noten van de hals tot fret 12, zodat Start meteen begint.
         scope.launch(Dispatchers.Default) { motor.voorraad.bereidVoor((40..76).toList()) }
+    }
+
+    /** Zet een andere week klaar. Een sessie die nog open staat houdt zijn eigen week. */
+    fun kiesWeek(week: Week) {
+        scope.launch {
+            bewaarplaats.wijzig { it.copy(week = week.nr) }
+            regie.kiesWeek(week)
+        }
     }
 
     /** De app gaat uit beeld: niets blijft op de achtergrond spelen of luisteren. */

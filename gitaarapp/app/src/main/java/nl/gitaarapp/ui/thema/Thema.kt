@@ -21,6 +21,10 @@ import nl.gitaarapp.R
 import nl.gitaarapp.kern.luisteren.Oordeel
 import nl.gitaarapp.kern.regels.Thema
 
+/**
+ * In deze bestanden wijzen de cijfers naar de vormen op gelijke hoogte (het lnum-onderdeel van het
+ * lettertype zelf). Via fontFeatureSettings lukt dat niet: Android vormt een los getal apart.
+ */
 val ZillaSlab = FontFamily(
     Font(R.font.zilla_slab_semibold, FontWeight.SemiBold),
     Font(R.font.zilla_slab_bold, FontWeight.Bold),
@@ -112,8 +116,7 @@ private val Donker = darkColorScheme(
 )
 
 private fun kop(grootte: Int, regel: Int, dikte: FontWeight = FontWeight.SemiBold) =
-    // "lnum": cijfers op gelijke hoogte. Standaard springen ze in Zilla Slab op en neer.
-    TextStyle(fontFamily = ZillaSlab, fontWeight = dikte, fontSize = grootte.sp, lineHeight = regel.sp, fontFeatureSettings = "lnum")
+    TextStyle(fontFamily = ZillaSlab, fontWeight = dikte, fontSize = grootte.sp, lineHeight = regel.sp)
 
 private fun tekst(grootte: Int, regel: Int, dikte: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Figtree, fontWeight = dikte, fontSize = grootte.sp, lineHeight = regel.sp)

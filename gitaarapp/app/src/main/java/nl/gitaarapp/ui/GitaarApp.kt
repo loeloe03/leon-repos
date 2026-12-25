@@ -3,7 +3,11 @@ package nl.gitaarapp.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,12 +52,17 @@ import nl.gitaarapp.ui.schermen.IjkModel
 import nl.gitaarapp.ui.schermen.IjkScherm
 import nl.gitaarapp.ui.schermen.InstellingenModel
 import nl.gitaarapp.ui.schermen.InstellingenScherm
+import nl.gitaarapp.ui.schermen.LogboekScherm
+import nl.gitaarapp.ui.schermen.MuziekInhoud
 import nl.gitaarapp.ui.schermen.PatronenModel
 import nl.gitaarapp.ui.schermen.PatronenScherm
+import nl.gitaarapp.ui.schermen.SchemaScherm
 import nl.gitaarapp.ui.schermen.StemModel
 import nl.gitaarapp.ui.schermen.StemScherm
 import nl.gitaarapp.ui.schermen.TestopnameModel
 import nl.gitaarapp.ui.schermen.TestopnameScherm
+import nl.gitaarapp.ui.schermen.VandaagModel
+import nl.gitaarapp.ui.schermen.VandaagScherm
 import nl.gitaarapp.ui.schermen.WisselsModel
 import nl.gitaarapp.ui.schermen.WisselsScherm
 
@@ -115,6 +124,7 @@ fun GitaarApp(onderdelen: Onderdelen, versie: String) {
 }
 
 /** Het vaste kader: inhoud, tempobalk en navigatie. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Kader(
     tab: Tab?,
@@ -130,10 +140,12 @@ fun Kader(
     inhoud: @Composable () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
+        // Bij het typen van een notitie is de ruimte voor het tekstvak; balk en navigatie komen daarna terug.
+        val typt = WindowInsets.isImeVisible
+        Column(Modifier.fillMaxSize().imePadding()) {
             Box(Modifier.weight(1f)) { inhoud() }
-            Tempobalk(motor, dag, bijTempo, bijStartStop, bijPauze, bijKlaar, bijVolgende, bijAfsluiten)
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            if (!typt) Tempobalk(motor, dag, bijTempo, bijStartStop, bijPauze, bijKlaar, bijVolgende, bijAfsluiten)
+            if (!typt) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 for (t in Tab.entries) NavigationBarItem(
                     selected = t == tab,
                     onClick = { bijTab(t) },
@@ -147,10 +159,10 @@ fun Kader(
 
 private fun androidx.navigation.NavBackStackEntry.akkoord(naam: String): Akkoord = Akkoorden.van(arguments!!.getString(naam)!!)
 
+/** Een tab opent altijd het scherm zelf, niet wat er eerder bovenop lag. Terug gaat naar Vandaag. */
 fun NavHostController.naarTab(tab: Tab) = navigate(tab.route) {
-    popUpTo(graph.startDestinationId) { saveState = true }
+    popUpTo(graph.startDestinationId)
     launchSingleTop = true
-    restoreState = true
 }
 
 /** Start een oefenblok en opent het scherm dat erbij hoort. */
@@ -171,19 +183,17 @@ private fun Schermen(nav: NavHostController, onderdelen: Onderdelen, versie: Str
     val menu: @Composable () -> Unit = { Hoofdmenu(nav) }
     NavHost(nav, startDestination = Tab.VANDAAG.route) {
         composable(Tab.VANDAAG.route) {
-            Nogniet("Vandaag", menu) {
-                Hoofdknop("Patronen") { nav.naarTab(Tab.PATRONEN) }
-                for ((naam, route) in listOf("Stemmen" to Route.STEMMEN, "Akkoordcheck" to Route.AKKOORDCHECK, "Vertraging ijken" to Route.IJKEN)) {
-                    Nevenknop(naam) { nav.navigate(route) }
-                }
-            }
+            VandaagScherm(
+                viewModel { VandaagModel(onderdelen) }, { menu() },
+                naarStemmen = { nav.navigate(Route.STEMMEN) }, bijBegin = { nav.begin(it, onderdelen) },
+            )
         }
         composable(Tab.PATRONEN.route) {
             PatronenScherm(viewModel { PatronenModel(onderdelen) }, { menu() }, naarIjken = { nav.navigate(Route.IJKEN) })
         }
         composable(Tab.HALS.route) { Nogniet("Hals", menu) }
-        composable(Tab.SCHEMA.route) { Nogniet("Schema", menu) }
-        composable(Tab.LOGBOEK.route) { Nogniet("Logboek", menu) }
+        composable(Tab.SCHEMA.route) { SchemaScherm(onderdelen, { menu() }, naarVandaag = { nav.naarTab(Tab.VANDAAG) }) }
+        composable(Tab.LOGBOEK.route) { LogboekScherm(onderdelen) { menu() } }
         composable(Route.STEMMEN) { StemScherm(viewModel { StemModel(onderdelen) }, terug) }
         composable(Route.AKKOORDCHECK) {
             AkkoordcheckScherm(viewModel { AkkoordcheckModel(onderdelen) }, terug, naarWissels = { a ->
@@ -200,6 +210,10 @@ private fun Schermen(nav: NavHostController, onderdelen: Onderdelen, versie: Str
             )
         }
         composable(Route.IJKEN) { IjkScherm(viewModel { IjkModel(onderdelen) }, terug) }
+        composable(Route.MUZIEK) {
+            val dag by onderdelen.sessiebeheer.stand.collectAsStateWithLifecycle()
+            MuziekInhoud(if (dag.begonnenOpMs != null) dag.week else onderdelen.regie.week, terug)
+        }
         composable(Route.TESTOPNAMES) { TestopnameScherm(viewModel { TestopnameModel(onderdelen) }, terug) }
     }
 }

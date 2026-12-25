@@ -52,7 +52,7 @@ import nl.gitaarapp.ui.thema.Hout
 val Zijmarge = 18.dp
 
 /**
- * Bovenkant van elk scherm: palissander met zes snaren die van rand tot rand doorlopen.
+ * Bovenkant van elk scherm: palissander, en zonder [inhoud] zes snaren van rand tot rand.
  * [actie] staat rechts, [inhoud] eronder op het hout.
  */
 @Composable
@@ -60,10 +60,11 @@ fun Houtkop(
     titel: String,
     terug: (() -> Unit)? = null,
     actie: @Composable RowScope.() -> Unit = {},
-    inhoud: @Composable ColumnScope.() -> Unit = {},
+    inhoud: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Box(Modifier.fillMaxWidth().background(Hout.Palissander)) {
-        Canvas(Modifier.matchParentSize()) {
+        // Met inhoud eronder zouden de snaren dwars door de tekst lopen.
+        if (inhoud == null) Canvas(Modifier.matchParentSize()) {
             // Achter de tekst en dus heel zacht; de echte snaren staan in het snarenpaneel.
             for (snaar in 1..6) {
                 val y = size.height * (snaar + 0.2f) / 6.7f
@@ -82,7 +83,7 @@ fun Houtkop(
                 )
                 actie()
             }
-            inhoud()
+            inhoud?.invoke(this)
         }
     }
 }
