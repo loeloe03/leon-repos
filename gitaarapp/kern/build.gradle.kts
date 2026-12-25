@@ -22,8 +22,8 @@ dependencies {
 tasks.test {
     maxHeapSize = "2g"
     maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1)
-    // Alleen meegeven als ze gezet zijn: map met echte samples en uitgebreide proef.
-    listOf("gitaar.samples", "gitaar.wav").forEach { naam ->
+    // Optioneel: map met losse noten van een echte gitaar, en map met testopnames uit de app.
+    listOf("gitaar.samples", "gitaar.opnames").forEach { naam ->
         System.getProperty(naam)?.let { systemProperty(naam, it) }
     }
     testLogging {

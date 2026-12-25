@@ -15,6 +15,8 @@ data class Rapport(
     val percentageGoed: Double?,
     /** Negatief is gemiddeld te vroeg. */
     val gemiddeldeAfwijkingMs: Double?,
+    /** Gemiddelde grootte van de afwijking, ongeacht de richting. Kleiner is strakker. */
+    val spreidingMs: Double?,
     val zwaksteStap: Int?,
     val zwaksteAkkoord: String?,
 ) {
@@ -31,6 +33,7 @@ data class Rapport(
                 onzeker = oordelen.size - zeker.size,
                 percentageGoed = if (zeker.isEmpty()) null else 100.0 * goed / zeker.size,
                 gemiddeldeAfwijkingMs = afwijkingen.takeIf { it.isNotEmpty() }?.average(),
+                spreidingMs = afwijkingen.takeIf { it.isNotEmpty() }?.map(::abs)?.average(),
                 zwaksteStap = zwakste(zeker) { it.stap },
                 zwaksteAkkoord = zwakste(zeker) { it.akkoord },
             )

@@ -118,7 +118,7 @@ class MaatmotorTest {
     }
 
     @Test
-    fun `één maat aftellen en daarna het patroon met één akkoord per maat`() {
+    fun `een maat aftellen en daarna het patroon met een akkoord per maat`() {
         val plan = Speelplan(Patronen.van(3), Akkoorden.reeks("Am G C E"))
         val motor = Maatmotor(plan, 120, voorraad)
         motor.render(FloatArray(48_000 * 10), 48_000 * 10)
