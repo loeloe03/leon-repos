@@ -1,0 +1,17 @@
+.gradle/
+build/
+.kotlin/
+.idea/
+*.iml
+local.properties
+captures/
+.cxx/
+
+# Nooit in git: sleutel en wachtwoorden
+*.jks
+*.keystore
+keystore.properties
+
+# APK's gaan los naar de telefoon
+*.apk
+*.aab
