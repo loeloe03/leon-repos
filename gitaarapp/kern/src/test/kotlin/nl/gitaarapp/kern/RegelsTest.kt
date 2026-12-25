@@ -5,6 +5,7 @@ import nl.gitaarapp.kern.inhoud.Weken
 import nl.gitaarapp.kern.luisteren.NootOordeel
 import nl.gitaarapp.kern.luisteren.Oordeel
 import nl.gitaarapp.kern.luisteren.Strengheid
+import nl.gitaarapp.kern.regels.BewaardeDag
 import nl.gitaarapp.kern.regels.Bloksoort
 import nl.gitaarapp.kern.regels.Dagsessie
 import nl.gitaarapp.kern.regels.Gevoel
@@ -13,9 +14,11 @@ import nl.gitaarapp.kern.regels.LogboekFout
 import nl.gitaarapp.kern.regels.Logboekbestand
 import nl.gitaarapp.kern.regels.Rapport
 import nl.gitaarapp.kern.regels.Sessie
+import nl.gitaarapp.kern.regels.Telling
 import nl.gitaarapp.kern.regels.Temporegels
 import nl.gitaarapp.kern.regels.Tempotrap
 import nl.gitaarapp.kern.regels.Verbeteraar
+import nl.gitaarapp.kern.regels.Voorkeuren
 import nl.gitaarapp.kern.regels.Weekregels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -191,5 +194,29 @@ class RegelsTest {
         assertEquals(15, dagen.last().second)
         assertEquals(7, dagen.first().second)
         assertEquals(22, dagen.sumOf { it.second })
+    }
+
+    @Test
+    fun `telling in stukjes geeft hetzelfde rapport als in een keer`() {
+        val oordelen = List(40) { i ->
+            noot(i % 8, if (i % 5 == 0) Oordeel.LAAT else if (i % 7 == 0) Oordeel.ONZEKER else Oordeel.GOED).copy(afwijkingMs = i - 12.0)
+        }
+        val inStukjes = oordelen.chunked(7).fold(Telling()) { t, deel -> t + deel }.rapport()
+        assertEquals(Rapport.van(oordelen), inStukjes)
+        assertNull(Telling().rapport().percentageGoed)
+    }
+
+    @Test
+    fun `voorkeuren overleven heen en weer, onbekende velden en lege bestanden`() {
+        val v = Voorkeuren(
+            week = 4, tempos = mapOf(4 to 63), vertragingMs = mapOf("luidspreker" to 41.5), quizfouten = mapOf("F#m" to 2),
+            dag = BewaardeDag(1_700_000_000_000, 4, mapOf(Bloksoort.PATROON to 65_000L), setOf(Bloksoort.WISSELS), Bloksoort.PATROON),
+        )
+        assertEquals(v, Voorkeuren.lees(Voorkeuren.schrijf(v)))
+        assertEquals(Voorkeuren(week = 3), Voorkeuren.lees("""{"week":3,"iets":"nieuws","strengheid":"BESTAAT_NIET"}"""))
+        assertEquals(63, v.tempo(Weken.van(4)))
+        assertEquals(60, v.tempo(Weken.van(1)))
+        assertFalse(v.dag!!.sessie().loopt)
+        assertEquals(65_000L, v.dag!!.sessie().geoefend(Bloksoort.PATROON, 99))
     }
 }

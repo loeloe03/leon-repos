@@ -49,7 +49,15 @@ android {
 
     buildFeatures { compose = true }
 
-    testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            it.maxHeapSize = "3g"
+            it.maxParallelForks = 2
+            // Schermafbeeldingen altijd opnieuw maken; ze zijn om naar te kijken, niet om te vergelijken.
+            it.systemProperty("roborazzi.test.record", "true")
+        }
+    }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }

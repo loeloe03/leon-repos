@@ -71,6 +71,9 @@ class Maatmotor(
     var bpm: Int = gevraagdBpm
         private set
 
+    /** Het tempo dat gevraagd is; de volgende achtste krijgt het. */
+    val doelBpm: Int get() = gevraagdBpm
+
     private val snaren = Array(6) { Stem() }
     private val tik = Stem()
 

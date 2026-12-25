@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="achtergrond">#180B0F</color>
+    <style name="Gitaarapp" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/achtergrond</item>
+    </style>
+</resources>

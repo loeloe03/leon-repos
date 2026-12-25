@@ -1,5 +1,6 @@
 package nl.gitaarapp.kern.regels
 
+import kotlinx.serialization.Serializable
 import nl.gitaarapp.kern.inhoud.Stap
 import nl.gitaarapp.kern.inhoud.Vinger
 import nl.gitaarapp.kern.luisteren.NootOordeel
@@ -21,31 +22,65 @@ data class Rapport(
     val zwaksteAkkoord: String?,
 ) {
     companion object {
-        private const val MINIMUM_PER_GROEP = 2
+        fun van(oordelen: List<NootOordeel>): Rapport = (Telling() + oordelen).rapport()
+    }
+}
 
-        fun van(oordelen: List<NootOordeel>): Rapport {
-            val zeker = oordelen.filter { it.oordeel != Oordeel.ONZEKER }
-            val goed = zeker.count { it.oordeel == Oordeel.GOED }
-            val afwijkingen = zeker.mapNotNull { it.afwijkingMs }
-            return Rapport(
-                beoordeeld = zeker.size,
-                goed = goed,
-                onzeker = oordelen.size - zeker.size,
-                percentageGoed = if (zeker.isEmpty()) null else 100.0 * goed / zeker.size,
-                gemiddeldeAfwijkingMs = afwijkingen.takeIf { it.isNotEmpty() }?.average(),
-                spreidingMs = afwijkingen.takeIf { it.isNotEmpty() }?.map(::abs)?.average(),
-                zwaksteStap = zwakste(zeker) { it.stap },
-                zwaksteAkkoord = zwakste(zeker) { it.akkoord },
-            )
+/** Optelbare tussenstand, klein genoeg om tijdens het oefenen te bewaren. */
+@Serializable
+data class Telling(
+    val stappen: Map<Int, Groep> = emptyMap(),
+    val akkoorden: Map<String, Groep> = emptyMap(),
+    val onzeker: Int = 0,
+    val metAfwijking: Int = 0,
+    val afwijkingSom: Double = 0.0,
+    val grootteSom: Double = 0.0,
+) {
+    @Serializable
+    data class Groep(val noten: Int = 0, val goed: Int = 0) {
+        val aandeelFout: Double get() = if (noten == 0) 0.0 else (noten - goed).toDouble() / noten
+        operator fun plus(ander: Groep) = Groep(noten + ander.noten, goed + ander.goed)
+    }
+
+    operator fun plus(oordelen: List<NootOordeel>): Telling {
+        val zeker = oordelen.filter { it.oordeel != Oordeel.ONZEKER }
+        val afwijkingen = zeker.mapNotNull { it.afwijkingMs }
+        return Telling(
+            stappen = stappen.erbij(zeker) { it.stap },
+            akkoorden = akkoorden.erbij(zeker) { it.akkoord },
+            onzeker = onzeker + oordelen.size - zeker.size,
+            metAfwijking = metAfwijking + afwijkingen.size,
+            afwijkingSom = afwijkingSom + afwijkingen.sum(),
+            grootteSom = grootteSom + afwijkingen.sumOf(::abs),
+        )
+    }
+
+    fun rapport(): Rapport {
+        val beoordeeld = stappen.values.sumOf { it.noten }
+        val goed = stappen.values.sumOf { it.goed }
+        return Rapport(
+            beoordeeld = beoordeeld,
+            goed = goed,
+            onzeker = onzeker,
+            percentageGoed = if (beoordeeld == 0) null else 100.0 * goed / beoordeeld,
+            gemiddeldeAfwijkingMs = if (metAfwijking == 0) null else afwijkingSom / metAfwijking,
+            spreidingMs = if (metAfwijking == 0) null else grootteSom / metAfwijking,
+            zwaksteStap = zwakste(stappen),
+            zwaksteAkkoord = zwakste(akkoorden),
+        )
+    }
+
+    /** De groep met het grootste deel fout, of null als er niets fout ging. */
+    private fun <T> zwakste(groepen: Map<T, Groep>): T? =
+        groepen.filterValues { it.noten >= MINIMUM_PER_GROEP && it.aandeelFout > 0 }.maxByOrNull { it.value.aandeelFout }?.key
+
+    private fun <T> Map<T, Groep>.erbij(oordelen: List<NootOordeel>, sleutel: (NootOordeel) -> T): Map<T, Groep> =
+        this + oordelen.groupBy(sleutel).mapValues { (k, lijst) ->
+            (this[k] ?: Groep()) + Groep(lijst.size, lijst.count { it.oordeel == Oordeel.GOED })
         }
 
-        /** De groep met het grootste deel fout, of null als er niets fout ging. */
-        private fun <T> zwakste(oordelen: List<NootOordeel>, sleutel: (NootOordeel) -> T): T? =
-            oordelen.groupBy(sleutel)
-                .filterValues { it.size >= MINIMUM_PER_GROEP }
-                .mapValues { (_, lijst) -> lijst.count { it.oordeel != Oordeel.GOED }.toDouble() / lijst.size }
-                .filterValues { it > 0 }
-                .maxByOrNull { it.value }?.key
+    private companion object {
+        const val MINIMUM_PER_GROEP = 2
     }
 }
 

@@ -6,6 +6,7 @@ import nl.gitaarapp.kern.regels.Rapport
 import nl.gitaarapp.kern.regels.Tempotrap
 import nl.gitaarapp.kern.regels.Verbeteraar
 import nl.gitaarapp.kern.regels.Verbeterpunt
+import java.util.Collections
 
 /** Afgeronde ronde: rapport, hoogstens één verbeterpunt en het tempo voor de volgende ronde. */
 data class Ronde(val nr: Int, val bpm: Int, val rapport: Rapport, val verbeterpunt: Verbeterpunt?, val volgendeBpm: Int)
@@ -33,9 +34,9 @@ class Meeluisteraar(
     private var volgende = 0L
     private var rondeNr = 0
     private val lopend = mutableListOf<NootOordeel>()
-    private val alles = mutableListOf<NootOordeel>()
+    private val alles = Collections.synchronizedList(ArrayList<NootOordeel>())
 
-    /** Alle oordelen sinds het begin, voor het eindrapport. */
+    /** Alle oordelen sinds het begin, voor het eindrapport. Mag van elke thread. */
     val oordelen: List<NootOordeel> get() = alles.toList()
 
     init {

@@ -37,6 +37,66 @@ object Ijking {
     }
 }
 
+enum class IjkFase { STILTE, NOOT, TE_ZACHT, KLAAR }
+
+/**
+ * De ijking aan het begin van een sessie, stap voor stap gevoed met geluid: twee seconden stilte,
+ * dan één noot. Blijft de noot te zacht, dan volgt [IjkFase.TE_ZACHT]; een hardere noot helpt dan alsnog.
+ */
+class Sessieijking(private val samplerate: Int) {
+    private val stilte = FloatArray(Ijking.STILTE_SECONDEN * samplerate)
+    private var gevuld = 0
+    private val noot = FloatArray(samplerate / 2)
+    private var nootGevuld = 0
+    private var gewacht = 0L
+
+    var fase = IjkFase.STILTE
+        private set
+    var ruisvloerDb = STANDAARD_RUISVLOER_DB
+        private set
+    var niveauDb: Double? = null
+        private set
+
+    fun voegToe(samples: FloatArray, aantal: Int = samples.size): IjkFase {
+        var plek = 0
+        if (fase == IjkFase.STILTE) {
+            val n = minOf(aantal, stilte.size - gevuld)
+            samples.copyInto(stilte, gevuld, 0, n)
+            gevuld += n
+            plek = n
+            if (gevuld < stilte.size) return fase
+            ruisvloerDb = Ijking.ruisvloerDb(stilte, samplerate)
+            fase = IjkFase.NOOT
+        }
+        while (plek < aantal && fase != IjkFase.KLAAR) {
+            val n = minOf(aantal - plek, noot.size - nootGevuld)
+            samples.copyInto(noot, nootGevuld, plek, plek + n)
+            nootGevuld += n
+            plek += n
+            if (nootGevuld == noot.size) beoordeelNoot()
+        }
+        return fase
+    }
+
+    private fun beoordeelNoot() {
+        val niveau = Ijking.niveauDb(noot, samplerate)
+        gewacht += noot.size
+        nootGevuld = 0
+        if (Ijking.bruikbaar(ruisvloerDb, niveau)) {
+            niveauDb = niveau
+            fase = IjkFase.KLAAR
+        } else if (gewacht >= WACHT_SECONDEN * samplerate) {
+            fase = IjkFase.TE_ZACHT
+        }
+    }
+
+    companion object {
+        /** Als de ijking wordt overgeslagen. */
+        const val STANDAARD_RUISVLOER_DB = -60.0
+        const val WACHT_SECONDEN = 8L
+    }
+}
+
 /** Vast verschil tussen het moment waarop de app iets speelt en waarop de microfoon het hoort. */
 object Vertraging {
     data class Uitslag(val ms: Double, val spreidingMs: Double, val bruikbaar: Int, val totaal: Int) {
@@ -64,6 +124,23 @@ object Vertraging {
                 ?.let { (it - tik) * 1000.0 / samplerate }
         }
         return samenvatten(verschillen, gespeeld.size)
+    }
+
+    /** Aanslagen in een hele opname, voor het meetikken. */
+    fun aanslagenIn(opname: FloatArray, samplerate: Int, minimaleSterkte: Double = 0.15): List<Long> {
+        val buffer = Ringbuffer(opname.size.coerceAtLeast(samplerate))
+        val zoeker = Aanslagzoeker(samplerate, buffer)
+        zoeker.ruisAmplitude = Math.pow(10.0, (Ijking.ruisvloerDb(opname, samplerate) - PatroonLuisteraar.RUIS_NAAR_BIN_DB) / 20)
+        val uit = mutableListOf<Aanslag>()
+        // In stukken: de zoeker onthoudt maar een paar seconden flux.
+        for (begin in opname.indices step samplerate) {
+            val eind = minOf(begin + samplerate, opname.size)
+            buffer.voegToe(opname.copyOfRange(begin, eind))
+            zoeker.werkBij()
+            uit += zoeker.zoek((begin - samplerate / 4).coerceAtLeast(0).toLong(), (eind - samplerate / 4).toLong())
+        }
+        return uit.filter { it.sterkte >= minimaleSterkte }.map { it.frame }
+            .fold(mutableListOf()) { lijst, f -> if (lijst.isEmpty() || f - lijst.last() > samplerate / 10) lijst += f; lijst }
     }
 
     private fun samenvatten(verschillen: List<Double>, totaal: Int): Uitslag {

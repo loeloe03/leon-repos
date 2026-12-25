@@ -14,6 +14,13 @@ INTERNET-recht. Alle tekst in de app is Nederlands; namen in de code zijn ook Ne
   - `regels/` tempo, tempotrap, rapport, verbeterpunt, oefentimer, logboek als JSON.
   - `hals/` drieklanken en quiz.
 - `app/`: Android. Compose, Room, DataStore, AudioTrack en AudioRecord.
+  - `audio/` `AudioEngine` en `Microfoon` (echt geluid, niet te testen op de computer), daarboven
+    `Luisterpost` (één plek die luistert, met de ijking) en `Oefenmotor` (maat plus beoordeling).
+  - `oefenen/` `Oefenregie` zet een oefening klaar, `Sessiebeheer` houdt de vier blokken en de tijd bij.
+  - `opslag/` Room voor sessies, DataStore (één JSON-bestand) voor voorkeuren, WAV voor testopnames.
+  - `ui/` thema, onderdelen en schermen. Elk scherm is `XScherm(model)` plus `XInhoud(stand)` zonder
+    model, zodat het te tekenen is in `SchermTest`.
+  - `GitaarApplicatie.Onderdelen` bindt alles; tests vervangen geluid en microfoon door `Nabootsing`.
 
 ## Regels die niet mogen breken
 
@@ -32,6 +39,8 @@ INTERNET-recht. Alle tekst in de app is Nederlands; namen in de code zijn ook Ne
 ./gradlew :kern:test                               # regels, motor en herkenning (ongeveer 1 minuut)
 ./gradlew :kern:test -Dgitaar.samples=map          # ook met losse noten van een echte gitaar: <midi>.wav
 ./gradlew :kern:test -Dgitaar.opnames=map          # eigen testopnames uit de app beoordelen
+./gradlew :app:testDebugUnitTest                   # opslag, sessie, hele app; beelden in app/build/schermen
+./gradlew :app:assembleRelease -Pgitaar.keystore=pad/naar/keystore.properties   # ondertekende APK
 ```
 
 Losse noten: `nbrosowsky/tonejs-instruments` op GitHub, map `samples/guitar-acoustic` (CC-BY 3.0),

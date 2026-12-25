@@ -1,0 +1,173 @@
+package nl.gitaarapp
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import nl.gitaarapp.audio.Eindrapport
+import nl.gitaarapp.audio.Luisterwijze
+import nl.gitaarapp.audio.Motorfase
+import nl.gitaarapp.audio.Motorstand
+import nl.gitaarapp.audio.Nootplek
+import nl.gitaarapp.audio.Speelopdracht
+import nl.gitaarapp.audio.Speelpositie
+import nl.gitaarapp.audio.Uitgang
+import nl.gitaarapp.kern.inhoud.Akkoorden
+import nl.gitaarapp.kern.inhoud.Patronen
+import nl.gitaarapp.kern.inhoud.Vinger
+import nl.gitaarapp.kern.inhoud.Weken
+import nl.gitaarapp.kern.luisteren.IjkFase
+import nl.gitaarapp.kern.luisteren.Klankoordeel
+import nl.gitaarapp.kern.luisteren.Klinkt
+import nl.gitaarapp.kern.luisteren.NootOordeel
+import nl.gitaarapp.kern.luisteren.Oordeel
+import nl.gitaarapp.kern.luisteren.Ronde
+import nl.gitaarapp.kern.luisteren.Stemstand
+import nl.gitaarapp.kern.luisteren.Strengheid
+import nl.gitaarapp.kern.regels.Bloksoort
+import nl.gitaarapp.kern.regels.Dagsessie
+import nl.gitaarapp.kern.regels.Oefenstukje
+import nl.gitaarapp.kern.regels.Rapport
+import nl.gitaarapp.kern.regels.Verbeterpunt
+import nl.gitaarapp.kern.regels.Voorkeuren
+import nl.gitaarapp.oefenen.Dagstand
+import nl.gitaarapp.oefenen.Oefenkeuze
+import nl.gitaarapp.ui.Kader
+import nl.gitaarapp.ui.Tab
+import nl.gitaarapp.ui.schermen.AkkoordcheckInhoud
+import nl.gitaarapp.ui.schermen.Checkstand
+import nl.gitaarapp.ui.schermen.Checkstap
+import nl.gitaarapp.ui.schermen.IjkInhoud
+import nl.gitaarapp.ui.schermen.Ijkstand
+import nl.gitaarapp.ui.schermen.InstellingenInhoud
+import nl.gitaarapp.ui.schermen.Opnamestand
+import nl.gitaarapp.ui.schermen.PatronenInhoud
+import nl.gitaarapp.ui.schermen.StemInhoud
+import nl.gitaarapp.ui.schermen.TestopnameInhoud
+import nl.gitaarapp.ui.schermen.Wisselstand
+import nl.gitaarapp.ui.schermen.WisselsInhoud
+import nl.gitaarapp.ui.thema.GitaarThema
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Tekent elk scherm op telefoonmaat. De beelden komen in `app/build/schermen`. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "nl-w407dp-h904dp-xhdpi")
+class SchermTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun beeld(
+        naam: String, donker: Boolean = false, tab: Tab? = null, motor: Motorstand = Motorstand(bpm = 66), dag: Dagstand = Dagstand(),
+        inhoud: @Composable () -> Unit,
+    ) {
+        compose.setContent { GitaarThema(donker) { Kader(tab, motor, dag, inhoud = inhoud) } }
+        compose.onRoot().captureRoboImage("build/schermen/$naam.png")
+    }
+
+    private val week = Weken.van(3)
+    private val keuze = Oefenkeuze.van(week)
+    private val luisterend = Motorstand(
+        Motorfase.SPEELT, 66, Speelopdracht(week.patroon, week.schema.akkoorden, luisterwijze = Luisterwijze(Strengheid.NORMAAL, true, 0.0)),
+    )
+    private val punt = Verbeterpunt(
+        "Je middelvinger-noot op 3-en komt gemiddeld 60 ms te laat. Speel vier maten op 56 bpm.", Oefenstukje("G", 5, 56),
+    )
+    private val rapport = Rapport(212, 184, 9, 86.8, 18.0, 27.0, 5, "G")
+
+    private fun oordelen(): Map<Nootplek, NootOordeel> {
+        val rij = listOf(Oordeel.GOED, Oordeel.VROEG, Oordeel.LAAT, Oordeel.GOED, Oordeel.ANDERE_NOOT, Oordeel.GEMIST, Oordeel.ONZEKER)
+        return week.patroon.stappen.take(7).associate { stap ->
+            val vinger = stap.plukken.first().vinger
+            Nootplek(stap.index, vinger) to NootOordeel(0, stap.index, "G", vinger, 50, rij[stap.index])
+        }
+    }
+
+    @Test
+    fun `patronen stil`() = beeld("patronen-stil", tab = Tab.PATRONEN) {
+        PatronenInhoud(keuze, Motorstand(bpm = 66), mutableStateOf(null), emptyMap(), null, null, null, null, Voorkeuren(), Uitgang.LUIDSPREKER, magLuisteren = true)
+    }
+
+    @Test
+    fun `patronen luistert`() = beeld("patronen-luistert", tab = Tab.PATRONEN, motor = luisterend) {
+        PatronenInhoud(
+            keuze, luisterend, mutableStateOf(Speelpositie(1, 6, 0.4, Akkoorden.van("G"))), oordelen(),
+            Ronde(1, 66, rapport, punt, 68), null, null, null, Voorkeuren(luisteren = true), Uitgang("usb", "USB-C-koptelefoon", true), magLuisteren = true,
+        )
+    }
+
+    @Test
+    fun `patronen donker met blok`() {
+        val dag = Dagstand(Dagsessie(actief = Bloksoort.PATROON, gestartOpMs = 1), resterendMs = 312_000, minuten = 7)
+        val motor = Motorstand(Motorfase.SPEELT, 72, Speelopdracht(Patronen.van(5), Akkoorden.reeks("C G Am Em")))
+        beeld("patronen-donker", donker = true, tab = Tab.PATRONEN, motor = motor, dag = dag) {
+            PatronenInhoud(
+                Oefenkeuze.van(Weken.van(5)), motor, mutableStateOf(Speelpositie(6, 1, 0.5, Akkoorden.van("Am"))), emptyMap(),
+                null, null, null, null, Voorkeuren(), Uitgang.LUIDSPREKER, magLuisteren = false,
+            )
+        }
+    }
+
+    @Test
+    fun `patronen rapport met klauw`() = beeld("patronen-rapport", tab = Tab.PATRONEN) {
+        PatronenInhoud(
+            Oefenkeuze.van(Weken.van(9)), Motorstand(bpm = 66), mutableStateOf(null), emptyMap(), null, Eindrapport(rapport, punt, 66),
+            null, null, Voorkeuren(luisteren = true), Uitgang.LUIDSPREKER, magLuisteren = true,
+        )
+    }
+
+    @Test
+    fun `patronen ijking`() = beeld("patronen-ijking", donker = true, tab = Tab.PATRONEN, motor = luisterend.copy(fase = Motorfase.IJKEN)) {
+        PatronenInhoud(
+            keuze, luisterend.copy(fase = Motorfase.IJKEN), mutableStateOf(null), emptyMap(), null, null, null, IjkFase.NOOT,
+            Voorkeuren(luisteren = true), Uitgang.LUIDSPREKER, magLuisteren = true,
+        )
+    }
+
+    @Test
+    fun stemmen() = beeld("stemmen") { StemInhoud(Stemstand(5, -18.4, 108.8), vastOp = null) }
+
+    @Test
+    fun `stemmen goed donker`() = beeld("stemmen-goed-donker", donker = true) { StemInhoud(Stemstand(3, 2.1, 196.2), vastOp = 3) }
+
+    @Test
+    fun akkoordcheck() = beeld("akkoordcheck") {
+        AkkoordcheckInhoud(
+            Checkstand(
+                Akkoorden.van("C"), Checkstap.SNAREN_GEDAAN,
+                mapOf(5 to Klankoordeel(48, Klinkt.GOED), 4 to Klankoordeel(52, Klinkt.GOED), 3 to Klankoordeel(55, Klinkt.DOF), 2 to Klankoordeel(60, Klinkt.ANDERE_NOOT, "B"), 1 to Klankoordeel(64, Klinkt.ONZEKER)),
+            ),
+        )
+    }
+
+    @Test
+    fun `akkoordcheck bezig donker`() = beeld("akkoordcheck-bezig", donker = true) {
+        AkkoordcheckInhoud(Checkstand(Akkoorden.van("D"), Checkstap.SNAREN, mapOf(4 to Klankoordeel(50, Klinkt.GOED))))
+    }
+
+    @Test
+    fun wissels() = beeld("wissels", motor = Motorstand(Motorfase.SPEELT, 60)) {
+        WisselsInhoud(Wisselstand(Akkoorden.van("G"), Akkoorden.van("C"), telt = true, schoon = 14, resterendMs = 23_000), true, mutableStateOf(Speelpositie(1, 2, 0.1, Akkoorden.van("C"))))
+    }
+
+    @Test
+    fun ijken() = beeld("ijken") { IjkInhoud(Ijkstand.Gelukt(43.0), Uitgang("bluetooth x", "Bluetooth (Buds)", true, true), 43.0) }
+
+    @Test
+    fun instellingen() = beeld("instellingen", donker = true) { InstellingenInhoud(Voorkeuren(), null, "0.1") }
+
+    @Test
+    fun testopnames() = beeld("testopnames") { TestopnameInhoud(Opnamestand(), emptyList(), keuze, 66, mutableStateOf(null)) }
+}

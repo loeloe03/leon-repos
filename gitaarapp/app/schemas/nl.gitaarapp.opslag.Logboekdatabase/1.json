@@ -1,0 +1,115 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "0565832eed06640a5d6886469be43018",
+    "entities": [
+      {
+        "tableName": "sessies",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tijd_ms` INTEGER NOT NULL, `week` INTEGER NOT NULL, `patroon` INTEGER NOT NULL, `bpm` INTEGER NOT NULL, `minuten` INTEGER NOT NULL, `gevoel` TEXT NOT NULL, `notitie` TEXT NOT NULL, `percentage_goed` REAL, `afwijking_ms` REAL, `spreiding_ms` REAL, `zwakste_stap` INTEGER, `zwakste_akkoord` TEXT, `instrument` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tijdMs",
+            "columnName": "tijd_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "week",
+            "columnName": "week",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patroon",
+            "columnName": "patroon",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bpm",
+            "columnName": "bpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minuten",
+            "columnName": "minuten",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gevoel",
+            "columnName": "gevoel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notitie",
+            "columnName": "notitie",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "percentageGoed",
+            "columnName": "percentage_goed",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "afwijkingMs",
+            "columnName": "afwijking_ms",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "spreidingMs",
+            "columnName": "spreiding_ms",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "zwaksteStap",
+            "columnName": "zwakste_stap",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "zwaksteAkkoord",
+            "columnName": "zwakste_akkoord",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "instrument",
+            "columnName": "instrument",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sessies_tijd_ms",
+            "unique": false,
+            "columnNames": [
+              "tijd_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sessies_tijd_ms` ON `${TABLE_NAME}` (`tijd_ms`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0565832eed06640a5d6886469be43018')"
+    ]
+  }
+}
