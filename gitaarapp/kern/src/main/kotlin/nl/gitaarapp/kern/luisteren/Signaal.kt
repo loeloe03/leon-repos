@@ -112,6 +112,12 @@ class Spectrum(private val samplerate: Int, private val fft: Fft = Fft(16_384)) 
         return naarDb(sterkst)
     }
 
+    fun sterksteDb(van: Double, tot: Double): Double {
+        var sterkst = 0.0
+        for (i in (van / binHz).toInt()..(tot / binHz).toInt().coerceAtMost(vermogen.size - 1)) sterkst = max(sterkst, vermogen[i])
+        return naarDb(sterkst)
+    }
+
     companion object {
         fun naarDb(vermogen: Double): Double = 10 * log10(vermogen + 1e-14)
     }

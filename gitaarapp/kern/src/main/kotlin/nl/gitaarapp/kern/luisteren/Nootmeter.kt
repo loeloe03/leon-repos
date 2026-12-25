@@ -118,6 +118,31 @@ class Nootmeter(private val samplerate: Int, private val bron: Ringbuffer) {
         return listOf(1, 2).map { j -> db(j * veelvoud) - (db(j * veelvoud - 1) + db(j * veelvoud + 1)) / 2 }.average()
     }
 
+    /** Niveau van [meting] ten opzichte van het sterkste dat na de aanslag klinkt. */
+    fun relatiefDb(meting: Nootmeting): Double = meting.niveauDb - na.sterksteDb(70.0, 2_500.0)
+
+    /** Niveau van alleen de grondtoon van [midi] ten opzichte van het sterkste dat klinkt. */
+    fun grondtoonDb(midi: Int): Double = max(na.db(Noot.frequentie(midi)), bodemDb) - na.sterksteDb(70.0, 2_500.0)
+
+    /**
+     * Klinkt eigenlijk de noot een octaaf lager? Die heeft alle boventonen van [midi] ook, maar
+     * daarnaast zijn eigen grondtoon en oneven boventonen.
+     */
+    fun octaafLager(midi: Int): Boolean {
+        val lager = meet(midi - 12, emptyList(), emptyList()).boventonen
+        fun klinkt(nr: Int) = (lager.getOrNull(nr - 1)?.bewijs ?: 0.0) >= PatroonLuisteraar.DUIDELIJK
+        return klinkt(1) && (klinkt(3) || klinkt(5))
+    }
+
+    /**
+     * Mist [midi] zijn grondtoon? Dan komen de boventonen van andere noten: van die een octaaf
+     * hoger bijvoorbeeld, of van een optelsom van twee akkoordnoten.
+     */
+    fun zonderGrondtoon(midi: Int): Boolean {
+        val boventonen = meet(midi, emptyList(), emptyList()).boventonen
+        return boventonen.first().db < boventonen.drop(1).maxOf { it.db } - GRONDTOON_TEKORT_DB
+    }
+
     /** Heeft [midi] een boventoon binnen [breedte] Hz van [f]? */
     private fun raakt(midi: Int, f: Double, breedte: Double): Boolean {
         val grond = Noot.frequentie(midi)
@@ -136,6 +161,7 @@ class Nootmeter(private val samplerate: Int, private val bron: Ringbuffer) {
         const val LAAG = 52
         const val MAX_HZ = 5_000.0
         const val ZONDER_BUREN = 8.0
+        const val GRONDTOON_TEKORT_DB = 18.0
         val BUREN = listOf(-3, -2, -1, 1, 2, 3)
     }
 }

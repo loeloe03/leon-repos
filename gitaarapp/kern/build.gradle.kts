@@ -11,7 +11,11 @@ java {
 }
 
 kotlin {
-    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        // Geen nieuwere JDK-functies gebruiken die op Android ontbreken.
+        freeCompilerArgs.add("-Xjdk-release=17")
+    }
 }
 
 dependencies {

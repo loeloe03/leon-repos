@@ -25,4 +25,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "gitaarapp"
-include(":kern")
+include(":kern", ":app")

@@ -29,8 +29,10 @@ goed, 11,5% onzeker en 2% onterecht fout.
 | Akkoordcheck, schone snaar goed | 100% | 97% |
 | Akkoordcheck, doffe snaar als dof / onzeker / goed | 30 / 6 / 0 | 25 / 11 / 0 |
 | Schone akkoordwissels geteld | 97 van 99 | 92 van 99 |
-| Drieklanken, juiste noot goed | 99,5% | 99,8% |
-| Drieklanken, verkeerde noot toch goed | 3 van 88 | 6 van 88 |
+| Drieklanken, juiste noot goed / onzeker | 97% / 2% | 97% / 3% |
+| Drieklanken, verkeerde noot toch goed | 0 van 88 | 3 van 88 |
+| Speelquiz, juiste vorm herkend en goedgekeurd | 30 van 32 | 30 van 32 |
+| Speelquiz, majeur en mineur verward | 0 | 0 |
 | Eén aanslag: schone snaar onterecht dof | 0 van 261 | 0 van 261 |
 | Eén aanslag: doffe snaar gevonden | 12 van 27 | 8 van 27 |
 

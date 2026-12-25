@@ -1,5 +1,6 @@
 package nl.gitaarapp.kern.luisteren
 
+import nl.gitaarapp.kern.hals.Drieklankvorm
 import nl.gitaarapp.kern.inhoud.Akkoord
 import nl.gitaarapp.kern.inhoud.Instrument
 import nl.gitaarapp.kern.inhoud.Noot
@@ -60,7 +61,11 @@ abstract class Greepluisteraar(protected val samplerate: Int, ruisvloerDb: Doubl
             .maxWithOrNull(compareBy({ minOf(it.second, PatroonLuisteraar.ANDERE_VANAF_DB) }, { it.first.gemiddeldDb }))
         val bewijs = if (meting.eigen.isEmpty()) meting.bewijsAlles else meting.bewijs
         val klinktZelf = tegelijk && bewijs >= PatroonLuisteraar.DUIDELIJK && (rivaal?.second ?: 0.0) < RUIM_STERKER_DB
+        // Vanuit stilte stijgt alles, ook lekkage. Wat ver onder de rest blijft is geen gespeelde noot.
+        val relatief = if (tegelijk) meter.relatiefDb(meting) else 0.0
         return when {
+            relatief < VEEL_TE_ZACHT_DB && (rivaal == null || rivaal.second < PatroonLuisteraar.ANDERE_VANAF_DB) -> Klankoordeel(midi, Klinkt.DOF)
+            relatief < PatroonLuisteraar.TE_ZACHT_DB - 6 && klinktZelf -> Klankoordeel(midi, Klinkt.ONZEKER)
             klinktZelf -> Klankoordeel(midi, Klinkt.GOED, Noot.naam(midi))
             rivaal != null && rivaal.second >= PatroonLuisteraar.ANDERE_VANAF_DB ->
                 Klankoordeel(midi, Klinkt.ANDERE_NOOT, Noot.naam(rivaal.first.midi))
@@ -76,6 +81,7 @@ abstract class Greepluisteraar(protected val samplerate: Int, ruisvloerDb: Doubl
         /** Zweving van oude snaren geeft een paar dB; een echte aanslag veel meer. */
         const val MINIMALE_STIJGING_DB = 6.0
         const val RUIM_STERKER_DB = 9.0
+        const val VEEL_TE_ZACHT_DB = -27.0
     }
 }
 
@@ -175,8 +181,6 @@ class Wisselteller(
 
     var schoon = 0
         private set
-    var aanslagen = 0
-        private set
 
     /** Het akkoord dat het laatst schoon klonk. */
     val huidig: Akkoord? get() = laatste
@@ -185,14 +189,15 @@ class Wisselteller(
         ontvang(samples, aantal)
         for (aanslag in nieuweAanslagen(270, 0.05)) {
             if (aanslag.frame - vorige < ms(300)) continue
-            vorige = aanslag.frame
-            aanslagen++
             meter.richt(aanslag.frame, Long.MAX_VALUE, beginMs = 90.0)
             val scoreA = score(a, b)
             val scoreB = score(b, a)
             val beste = if (scoreA >= scoreB) a else b
             val herkend = maxOf(scoreA, scoreB) >= HERKEND && abs(scoreA - scoreB) >= VERSCHIL
-            if (!herkend || doffeSnaren(beste) > 0) continue
+            if (!herkend) continue
+            // Pas hier, zodat een metronoomtik vlak voor de aanslag die aanslag niet wegdrukt.
+            vorige = aanslag.frame
+            if (doffeSnaren(beste) > 0) continue
             if (laatste != null && laatste != beste) schoon++
             laatste = beste
         }
@@ -235,6 +240,10 @@ class Drieklankluisteraar(
 ) : Greepluisteraar(samplerate, ruisvloerDb) {
     private val gevonden = mutableListOf<Aanslag>()
 
+    /** Per noot de sterkste grondtoon in dB (hoogstens 0). Bekend zodra er een uitslag is. */
+    var grondtonenDb: List<Double> = noten.map { STIL_DB }
+        private set
+
     /** Null zolang de gebruiker nog niet (uit)gespeeld heeft. */
     fun voegToe(samples: FloatArray, aantal: Int = samples.size): List<Klankoordeel>? {
         ontvang(samples, aantal)
@@ -248,10 +257,13 @@ class Drieklankluisteraar(
     private fun uitslag(): List<Klankoordeel> {
         val perAanslag = gevonden.mapIndexed { i, aanslag ->
             meter.richt(aanslag.frame, gevonden.getOrNull(i + 1)?.frame ?: Long.MAX_VALUE, beginMs = 25.0)
+            grondtonenDb = noten.zip(grondtonenDb) { midi, eerder -> meter.grondtoonDb(midi).coerceIn(eerder, 0.0) }
             noten.map { midi ->
                 // Na elkaar gespeeld is de rest nog niet of al niet meer nieuw; tegelijk juist wel.
                 val anderen = (noten - midi).filter { meter.meet(it, emptyList(), emptyList()).bewijs >= PatroonLuisteraar.AANWEZIG }
-                beoordeel(midi, anderen, emptyList(), tegelijk = true)
+                val oordeel = beoordeel(midi, anderen, emptyList(), tegelijk = true)
+                val octaafMis = oordeel.klinkt == Klinkt.GOED && (meter.zonderGrondtoon(midi) || midi - 12 !in noten && meter.octaafLager(midi))
+                if (octaafMis) Klankoordeel(midi, Klinkt.ONZEKER) else oordeel
             }
         }
         return noten.indices.map { n ->
@@ -267,5 +279,38 @@ class Drieklankluisteraar(
         const val NALOOP_MS = 220
         const val RUST_MS = 900
         const val MAXIMAAL_MS = 3_500
+        const val STIL_DB = -30.0
+    }
+}
+
+/** Uitslag van de speelquiz: de vorm die het best past bij wat er klonk, met een oordeel per noot. */
+data class Drieklankuitslag(val vorm: Drieklankvorm, val noten: List<Klankoordeel>) {
+    val goed: Boolean get() = noten.all { it.klinkt == Klinkt.GOED }
+
+    /** Niets zeker mis, maar ook niet alles zeker goed. */
+    val twijfel: Boolean get() = !goed && noten.all { it.klinkt == Klinkt.GOED || it.klinkt == Klinkt.ONZEKER }
+}
+
+/** De app noemt een drieklank; elke vorm daarvan op de gevraagde snaren telt. */
+class Drieklankquiz(private val vormen: List<Drieklankvorm>, samplerate: Int, ruisvloerDb: Double) {
+    private val luisteraars = vormen.map { Drieklankluisteraar(it.noten, samplerate, ruisvloerDb) }
+
+    fun voegToe(samples: FloatArray, aantal: Int = samples.size): Drieklankuitslag? {
+        val uit = luisteraars.map { it.voegToe(samples, aantal) }
+        if (uit.any { it == null }) return null
+        // Vormen van één drieklank delen noten. De grondtonen geven de doorslag welke er klonk.
+        return vormen.indices
+            .maxBy { i -> uit[i]!!.sumOf { punten(it.klinkt) } + luisteraars[i].grondtonenDb.sum() / DB_PER_PUNT }
+            .let { Drieklankuitslag(vormen[it], uit[it]!!) }
+    }
+
+    private fun punten(klinkt: Klinkt): Int = when (klinkt) {
+        Klinkt.GOED -> 4
+        Klinkt.ONZEKER -> 2
+        Klinkt.ANDERE_NOOT, Klinkt.DOF -> 0
+    }
+
+    private companion object {
+        const val DB_PER_PUNT = 10.0
     }
 }
