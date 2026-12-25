@@ -25,6 +25,11 @@ class Luisterpost(private val opnemer: Opnemer, private val scope: CoroutineScop
     /** De microfoon kon niet open of viel weg. */
     val fout: StateFlow<Boolean> = _fout.asStateFlow()
 
+    private val _luistert = MutableStateFlow(false)
+
+    /** De microfoon staat open. */
+    val luistert: StateFlow<Boolean> = _luistert.asStateFlow()
+
     private var ruisvloerDb: Double? = null
     private var beurt = 0
     private var slaOver: (() -> Unit)? = null
@@ -79,6 +84,7 @@ class Luisterpost(private val opnemer: Opnemer, private val scope: CoroutineScop
                 }
             }
         }
+        _luistert.value = true
         opnemer.start(
             bijFout = {
                 if (deze == beurt) {
@@ -95,6 +101,7 @@ class Luisterpost(private val opnemer: Opnemer, private val scope: CoroutineScop
         stop()
         _fout.value = false
         val deze = beurt
+        _luistert.value = true
         opnemer.start(
             bijFout = {
                 if (deze == beurt) {
@@ -120,6 +127,7 @@ class Luisterpost(private val opnemer: Opnemer, private val scope: CoroutineScop
         beurt++
         slaOver = null
         _ijking.value = null
+        _luistert.value = false
         opnemer.stop()
     }
 

@@ -17,6 +17,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -90,7 +93,8 @@ fun GitaarApp(onderdelen: Onderdelen, versie: String) {
 
     // Tijdens oefenen heb je je handen vol: het scherm blijft aan.
     val view = LocalView.current
-    val oefent = motor.bezig || dag.sessie.loopt
+    val luistert by onderdelen.luisterpost.luistert.collectAsStateWithLifecycle()
+    val oefent = motor.bezig || dag.sessie.loopt || luistert
     DisposableEffect(view, oefent) {
         view.keepScreenOn = oefent
         onDispose { view.keepScreenOn = false }
@@ -145,7 +149,13 @@ fun Kader(
                     selected = t == tab,
                     onClick = { bijTab(t) },
                     icon = { Icon(t.icoon, null) },
-                    label = { Text(t.titel, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                    label = {
+                        // Vijf woorden naast elkaar: groter dan dit past niet, en het icoon staat er ook.
+                        val maat = LocalDensity.current
+                        CompositionLocalProvider(LocalDensity provides Density(maat.density, maat.fontScale.coerceAtMost(1.15f))) {
+                            Text(t.titel, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                        }
+                    },
                 )
             }
         }

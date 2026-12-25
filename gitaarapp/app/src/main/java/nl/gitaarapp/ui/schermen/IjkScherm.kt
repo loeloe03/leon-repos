@@ -11,6 +11,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,6 +60,7 @@ class IjkModel(private val onderdelen: Onderdelen) : ViewModel() {
     val uitgang = onderdelen.uitgang
     val voorkeuren = onderdelen.bewaarplaats.voorkeuren
     val magLuisteren = onderdelen.microfoonMag
+    val motor = onderdelen.motor.stand
     private var weergave: Weergave? = null
     private var beurt: Job? = null
 
@@ -125,12 +127,13 @@ class IjkModel(private val onderdelen: Onderdelen) : ViewModel() {
     }
 
     fun breekAf() {
+        if (_stand.value != Ijkstand.Bezig) return
         beurt?.cancel()
         beurt = null
         weergave?.stop()
         weergave = null
         onderdelen.luisterpost.stop()
-        if (_stand.value == Ijkstand.Bezig) _stand.value = Ijkstand.Klaar
+        _stand.value = Ijkstand.Klaar
     }
 
     private companion object {
@@ -146,6 +149,9 @@ fun IjkScherm(model: IjkModel, terug: () -> Unit) {
     val uitgang by model.uitgang.collectAsStateWithLifecycle()
     val voorkeuren by model.voorkeuren.collectAsStateWithLifecycle()
     val recht = rememberMicrofoonrecht(model.magLuisteren)
+    val motor by model.motor.collectAsStateWithLifecycle()
+    // Tikken van de metronoom zouden de meting bederven.
+    LaunchedEffect(motor.bezig) { if (motor.bezig) model.breekAf() }
     LifecycleResumeEffect(Unit) { onPauseOrDispose { model.breekAf() } }
     IjkInhoud(
         stand, uitgang, (voorkeuren ?: Voorkeuren()).vertragingMs[uitgang.sleutel], terug, model::begin, model::stelBij,

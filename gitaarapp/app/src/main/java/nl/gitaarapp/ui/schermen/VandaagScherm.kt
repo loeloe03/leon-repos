@@ -39,6 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -61,14 +67,9 @@ import nl.gitaarapp.ui.onderdelen.Iconen
 import nl.gitaarapp.ui.onderdelen.Kaart
 import nl.gitaarapp.ui.onderdelen.Keuzerij
 import nl.gitaarapp.ui.onderdelen.Nevenknop
+import nl.gitaarapp.ui.onderdelen.Tekstknop
 import nl.gitaarapp.ui.onderdelen.Zijmarge
 import nl.gitaarapp.ui.thema.Hout
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.math.roundToInt
 
 val Nederlands: Locale = Locale.forLanguageTag("nl-NL")
 
@@ -161,7 +162,7 @@ fun VandaagInhoud(
                     Text("Je speelt op het doeltempo en hebt ${stand.sessiesInWeek} sessies gedaan. Hierna komt: ${nieuw.titel}.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Hoofdknop("Naar week ${nieuw.nr}") { bijNieuweWeek(nieuw) }
-                        TextButton(bijBlijf, Modifier.heightIn(min = 48.dp)) { Text("Nog even blijven") }
+                        Tekstknop("Nog even blijven", bijTik = bijBlijf)
                     }
                 }
             }

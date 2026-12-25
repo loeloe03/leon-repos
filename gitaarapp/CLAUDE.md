@@ -28,6 +28,8 @@ INTERNET-recht. Alle tekst in de app is Nederlands; namen in de code zijn ook Ne
 - Op de audiothread: niets genereren, niet wachten, geen bestanden.
 - De app controleert verwachte noten en schrijft niet uit wat er klinkt.
 - **Onzeker telt nooit als fout.** Bij twijfel onzeker.
+- Een scherm zet de microfoon alleen uit als het zelf luistert; er kan nog een patroon
+  van een ander scherm doorspelen.
 - Beweer nergens dat de app hoort welke snaar of vinger er gebruikt is.
 - Audio wordt niet bewaard, behalve de testopnames die de gebruiker zelf maakt.
 - Keystore en wachtwoorden nooit in git. Elke release met dezelfde sleutel en een hogere `versionCode`.
@@ -40,11 +42,18 @@ INTERNET-recht. Alle tekst in de app is Nederlands; namen in de code zijn ook Ne
 ./gradlew :kern:test -Dgitaar.samples=map          # ook met losse noten van een echte gitaar: <midi>.wav
 ./gradlew :kern:test -Dgitaar.opnames=map          # eigen testopnames uit de app beoordelen
 ./gradlew :app:testDebugUnitTest                   # opslag, sessie, hele app; beelden in app/build/schermen
+./gradlew :app:lintDebug                           # Android-controle, hoort zonder fouten te zijn
 ./gradlew :app:assembleRelease -Pgitaar.keystore=pad/naar/keystore.properties   # ondertekende APK
 ```
 
 Losse noten: `nbrosowsky/tonejs-instruments` op GitHub, map `samples/guitar-acoustic` (CC-BY 3.0),
 omgezet naar 48 kHz mono 16 bit met het MIDI-nummer als naam. Niet in de repo.
+
+`SchermTest` tekent elk scherm (licht, donker, letters op 150%) en controleert daarbij dat alles wat
+aantikbaar is een naam heeft voor TalkBack en minstens 48 dp groot is. Bekijk de beelden na een wijziging.
+
+De keystore staat niet in de repo. De gebruiker heeft `gitaarapp.jks` en `keystore.properties`; vraag
+erom als er een release nodig is en maak nooit een nieuwe sleutel.
 
 ## Drempels van de herkenning aanpassen
 

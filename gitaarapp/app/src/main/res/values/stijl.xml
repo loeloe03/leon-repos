@@ -2,7 +2,6 @@
 <resources>
     <color name="achtergrond">#FFF6E3</color>
     <color name="palissander">#4A1A24</color>
-    <color name="vuren">#F6D490</color>
     <style name="Gitaarapp" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/achtergrond</item>
     </style>

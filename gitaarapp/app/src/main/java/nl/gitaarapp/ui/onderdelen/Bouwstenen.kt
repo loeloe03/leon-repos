@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -155,6 +156,12 @@ fun Schakelregel(titel: String, uitleg: String?, aan: Boolean, modifier: Modifie
 @Composable
 fun Hoofdknop(tekst: String, modifier: Modifier = Modifier, actief: Boolean = true, bijTik: () -> Unit) {
     Button(bijTik, modifier.heightIn(min = 54.dp), enabled = actief, shape = MaterialTheme.shapes.medium) { Text(tekst) }
+}
+
+/** Knop zonder rand, voor de minst belangrijke keuze op een kaart. */
+@Composable
+fun Tekstknop(tekst: String, modifier: Modifier = Modifier, bijTik: () -> Unit) {
+    TextButton(bijTik, modifier.heightIn(min = 54.dp), colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)) { Text(tekst) }
 }
 
 @Composable

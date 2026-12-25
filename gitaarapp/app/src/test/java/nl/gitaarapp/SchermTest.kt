@@ -7,7 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -102,6 +102,8 @@ class SchermTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private fun <T> vast(waarde: T): State<T> = object : State<T> { override val value = waarde }
+
     private fun beeld(
         naam: String, donker: Boolean = false, tab: Tab? = null, motor: Motorstand = Motorstand(bpm = 66), dag: Dagstand = Dagstand(),
         letters: Float = 1f, inhoud: @Composable () -> Unit,
@@ -134,7 +136,7 @@ class SchermTest {
     @Test
     fun `patronen met grote letters`() = beeld("groot-patronen", tab = Tab.PATRONEN, motor = luisterend, letters = 1.5f) {
         PatronenInhoud(
-            keuze, luisterend, mutableStateOf(Speelpositie(1, 6, 0.4, Akkoorden.van("G"))), oordelen(),
+            keuze, luisterend, vast(Speelpositie(1, 6, 0.4, Akkoorden.van("G"))), oordelen(),
             Ronde(1, 66, rapport, punt, 68), null, null, null, Voorkeuren(luisteren = true), Uitgang.LUIDSPREKER, magLuisteren = true,
         )
     }
@@ -171,13 +173,13 @@ class SchermTest {
 
     @Test
     fun `patronen stil`() = beeld("patronen-stil", tab = Tab.PATRONEN) {
-        PatronenInhoud(keuze, Motorstand(bpm = 66), mutableStateOf(null), emptyMap(), null, null, null, null, Voorkeuren(), Uitgang.LUIDSPREKER, magLuisteren = true)
+        PatronenInhoud(keuze, Motorstand(bpm = 66), vast(null), emptyMap(), null, null, null, null, Voorkeuren(), Uitgang.LUIDSPREKER, magLuisteren = true)
     }
 
     @Test
     fun `patronen luistert`() = beeld("patronen-luistert", tab = Tab.PATRONEN, motor = luisterend) {
         PatronenInhoud(
-            keuze, luisterend, mutableStateOf(Speelpositie(1, 6, 0.4, Akkoorden.van("G"))), oordelen(),
+            keuze, luisterend, vast(Speelpositie(1, 6, 0.4, Akkoorden.van("G"))), oordelen(),
             Ronde(1, 66, rapport, punt, 68), null, null, null, Voorkeuren(luisteren = true), Uitgang("usb", "USB-C-koptelefoon", true), magLuisteren = true,
         )
     }
@@ -188,7 +190,7 @@ class SchermTest {
         val motor = Motorstand(Motorfase.SPEELT, 72, Speelopdracht(Patronen.van(5), Akkoorden.reeks("C G Am Em")))
         beeld("patronen-donker", donker = true, tab = Tab.PATRONEN, motor = motor, dag = dag) {
             PatronenInhoud(
-                Oefenkeuze.van(Weken.van(5)), motor, mutableStateOf(Speelpositie(6, 1, 0.5, Akkoorden.van("Am"))), emptyMap(),
+                Oefenkeuze.van(Weken.van(5)), motor, vast(Speelpositie(6, 1, 0.5, Akkoorden.van("Am"))), emptyMap(),
                 null, null, null, null, Voorkeuren(), Uitgang.LUIDSPREKER, magLuisteren = false,
             )
         }
@@ -197,7 +199,7 @@ class SchermTest {
     @Test
     fun `patronen rapport met klauw`() = beeld("patronen-rapport", tab = Tab.PATRONEN) {
         PatronenInhoud(
-            Oefenkeuze.van(Weken.van(9)), Motorstand(bpm = 66), mutableStateOf(null), emptyMap(), null, Eindrapport(rapport, punt, 66),
+            Oefenkeuze.van(Weken.van(9)), Motorstand(bpm = 66), vast(null), emptyMap(), null, Eindrapport(rapport, punt, 66),
             null, null, Voorkeuren(luisteren = true), Uitgang.LUIDSPREKER, magLuisteren = true,
         )
     }
@@ -205,7 +207,7 @@ class SchermTest {
     @Test
     fun `patronen ijking`() = beeld("patronen-ijking", donker = true, tab = Tab.PATRONEN, motor = luisterend.copy(fase = Motorfase.IJKEN)) {
         PatronenInhoud(
-            keuze, luisterend.copy(fase = Motorfase.IJKEN), mutableStateOf(null), emptyMap(), null, null, null, IjkFase.NOOT,
+            keuze, luisterend.copy(fase = Motorfase.IJKEN), vast(null), emptyMap(), null, null, null, IjkFase.NOOT,
             Voorkeuren(luisteren = true), Uitgang.LUIDSPREKER, magLuisteren = true,
         )
     }
@@ -233,7 +235,7 @@ class SchermTest {
 
     @Test
     fun wissels() = beeld("wissels", motor = Motorstand(Motorfase.SPEELT, 60)) {
-        WisselsInhoud(Wisselstand(Akkoorden.van("G"), Akkoorden.van("C"), telt = true, schoon = 14, resterendMs = 23_000), true, mutableStateOf(Speelpositie(1, 2, 0.1, Akkoorden.van("C"))))
+        WisselsInhoud(Wisselstand(Akkoorden.van("G"), Akkoorden.van("C"), telt = true, schoon = 14, resterendMs = 23_000), true, vast(Speelpositie(1, 2, 0.1, Akkoorden.van("C"))))
     }
 
     @Test
@@ -243,7 +245,7 @@ class SchermTest {
     fun instellingen() = beeld("instellingen", donker = true) { InstellingenInhoud(Voorkeuren(), null, "0.1") }
 
     @Test
-    fun testopnames() = beeld("testopnames") { TestopnameInhoud(Opnamestand(), emptyList(), keuze, 66, mutableStateOf(null)) }
+    fun testopnames() = beeld("testopnames") { TestopnameInhoud(Opnamestand(), emptyList(), keuze, 66, vast(null)) }
 
     private val vandaagDatum = LocalDate.of(2026, 12, 25)
     private val zone = ZoneId.of("Europe/Amsterdam")

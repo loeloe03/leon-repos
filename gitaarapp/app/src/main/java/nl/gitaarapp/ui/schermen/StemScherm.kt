@@ -3,7 +3,7 @@ package nl.gitaarapp.ui.schermen
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -155,12 +155,12 @@ private fun Meter(stand: Stemstand?, vastOp: Int?) {
                 drawLine(kleur, Offset(x(stand.cent), 4.dp.toPx()), Offset(x(stand.cent), size.height - 4.dp.toPx()), 7.dp.toPx(), StrokeCap.Round)
             }
         }
-        Row(
+        FlowRow(
             Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                stand?.advies ?: " ", color = if (stand?.goed == true) Hout.Turquoise else Hout.Vuren,
+                stand?.advies ?: " ", Modifier.padding(end = 20.dp), color = if (stand?.goed == true) Hout.Turquoise else Hout.Vuren,
                 style = MaterialTheme.typography.headlineLarge,
             )
             if (stand != null) Text(cent(stand.cent), color = Hout.Vuren, style = MaterialTheme.typography.headlineSmall)

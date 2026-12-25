@@ -70,7 +70,7 @@ class AkkoordcheckModel(private val onderdelen: Onderdelen) : ViewModel() {
     val motor = onderdelen.motor.stand
 
     fun kies(akkoord: Akkoord) {
-        onderdelen.luisterpost.stop()
+        breekAf()
         _stand.value = Checkstand(akkoord)
     }
 
@@ -92,6 +92,7 @@ class AkkoordcheckModel(private val onderdelen: Onderdelen) : ViewModel() {
     }
 
     fun beginAanslag() {
+        onderdelen.motor.stop()
         val akkoord = _stand.value.akkoord
         _stand.update { it.copy(stap = Checkstap.AANSLAG, aanslag = emptyMap()) }
         onderdelen.luisterpost.luister(bijFout = ::breekAf) { ruisvloer ->
@@ -111,6 +112,8 @@ class AkkoordcheckModel(private val onderdelen: Onderdelen) : ViewModel() {
     fun slaIjkingOver() = onderdelen.luisterpost.slaIjkingOver()
 
     fun breekAf() {
+        // Buiten de check kan een patroon meeluisteren; dat is niet van dit scherm.
+        if (_stand.value.stap != Checkstap.SNAREN && _stand.value.stap != Checkstap.AANSLAG) return
         onderdelen.luisterpost.stop()
         _stand.update { s ->
             when (s.stap) {

@@ -8,8 +8,10 @@ import nl.gitaarapp.kern.geluid.Snaarsynthese
 import nl.gitaarapp.kern.hals.Drieklank
 import nl.gitaarapp.kern.hals.Drieklankvormen
 import nl.gitaarapp.kern.hals.Snarengroep
+import nl.gitaarapp.ui.schermen.AkkoordcheckModel
 import nl.gitaarapp.ui.schermen.HalsModel
 import nl.gitaarapp.ui.schermen.Halsmodus
+import nl.gitaarapp.ui.schermen.IjkModel
 import nl.gitaarapp.ui.schermen.Quizscore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,5 +115,29 @@ class HalsTest {
         model.volgendeKijkvraag()
         assertNotNull(model.stand.value.kijkvraag)
         assertNull(model.stand.value.kijkvraag!!.antwoord)
+    }
+
+    @Test
+    fun `een scherm verlaten laat het patroon doorluisteren`() {
+        val model = model()
+        val check = AkkoordcheckModel(app.onderdelen)
+        val ijk = IjkModel(app.onderdelen)
+        geluid.microfoon = stil
+        app.onderdelen.regie.startPatroon()
+        wachtTot { geluid.neemtOp }
+        assertTrue(app.onderdelen.luisterpost.luistert.value)
+        // Zo gaat het bij openen en verlaten van deze schermen terwijl er een patroon speelt.
+        check.breekAf()
+        ijk.breekAf()
+        model.stopSpeelquiz()
+        assertTrue("het patroon hoort nog", geluid.neemtOp)
+
+        // Een check beginnen neemt de microfoon over en zet het patroon stil; afbreken doet hem dicht.
+        check.beginSnaren()
+        assertFalse(app.onderdelen.motor.stand.value.bezig)
+        assertTrue(geluid.neemtOp)
+        check.breekAf()
+        assertFalse(geluid.neemtOp)
+        assertFalse(app.onderdelen.luisterpost.luistert.value)
     }
 }

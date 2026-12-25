@@ -1,5 +1,6 @@
 package nl.gitaarapp.ui.schermen
 
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -27,7 +27,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -39,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import nl.gitaarapp.Onderdelen
 import nl.gitaarapp.audio.Eindrapport
@@ -76,12 +77,11 @@ import nl.gitaarapp.ui.onderdelen.Nevenknop
 import nl.gitaarapp.ui.onderdelen.Schakelregel
 import nl.gitaarapp.ui.onderdelen.Snarenpaneel
 import nl.gitaarapp.ui.onderdelen.Stapper
+import nl.gitaarapp.ui.onderdelen.Tekstknop
 import nl.gitaarapp.ui.onderdelen.Zijmarge
 import nl.gitaarapp.ui.onderdelen.oordeelteken
 import nl.gitaarapp.ui.onderdelen.rememberMicrofoonrecht
 import nl.gitaarapp.ui.thema.Hout
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 class PatronenModel(private val onderdelen: Onderdelen) : ViewModel() {
     val motor = onderdelen.motor
@@ -311,7 +311,7 @@ private fun Rapportkaart(eind: Eindrapport, opStukje: Boolean, bijStukje: (Oefen
         Verbeterregel(eind.verbeterpunt, procent)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             eind.verbeterpunt?.stukje?.takeIf { !opStukje }?.let { stukje -> Hoofdknop("Oefen dit stukje") { bijStukje(stukje) } }
-            TextButton(bijWeg, Modifier.height(54.dp)) { Text("Sluiten") }
+            Tekstknop("Sluiten", bijTik = bijWeg)
         }
     }
 }
